@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 import shutil
 import subprocess
 
@@ -51,14 +52,34 @@ def setup_image(folder: Path, config: dict, console, dockerfile: str | None = No
     if dockerfile:
         recipe = safe_file(folder, dockerfile)
         context = folder
+        # A receita do projeto costuma partir da imagem base; numa máquina nova ela ainda não existe
+        # e o Docker tentaria baixá-la de um registro público, onde ela não está.
+        if (name != BASE_IMAGE and re.search(rf"^\s*FROM\s+{re.escape(BASE_IMAGE)}\b", recipe.read_text(errors="replace"),
+                                             re.IGNORECASE | re.MULTILINE) and not _image_id(docker, BASE_IMAGE)):
+            console.print(f"A receita parte de {BASE_IMAGE}, que ainda não existe; ela será construída primeiro.",
+                          markup=False)
+            _build(docker, BASE_IMAGE, *_base_recipe(), console)
     elif name == BASE_IMAGE:
-        context = Path(__file__).resolve().parents[2]
-        recipe = context / "Dockerfile.evaluator"
-        if not recipe.is_file():
-            raise ManifestError("Dockerfile base ausente. Use a instalação deste repositório ou --dockerfile relativo ao projeto.")
+        recipe, context = _base_recipe()
     else:
         raise ManifestError("Imagem personalizada ausente. Informe --dockerfile CAMINHO relativo ao projeto para construí-la.")
+    _build(docker, name, recipe, context, console)
+    identifier = _image_id(docker, name)
+    if not identifier:
+        raise ManifestError("A construção terminou, mas a imagem configurada não foi encontrada.")
+    console.print(f"Imagem preparada: {name}.", markup=False)
+    return {"image": name, "image_id": identifier, "created": True}
 
+
+def _base_recipe() -> tuple[Path, Path]:
+    context = Path(__file__).resolve().parents[2]
+    recipe = context / "Dockerfile.evaluator"
+    if not recipe.is_file():
+        raise ManifestError("Dockerfile base ausente. Use a instalação deste repositório ou --dockerfile relativo ao projeto.")
+    return recipe, context
+
+
+def _build(docker: str, name: str, recipe: Path, context: Path, console) -> None:
     console.print(f"Construindo {name} com {recipe}…", markup=False)
     console.print("A preparação pode baixar dependências. Nenhum agente será chamado.")
     try:
@@ -69,8 +90,3 @@ def setup_image(folder: Path, config: dict, console, dockerfile: str | None = No
         raise ManifestError("Não foi possível iniciar a construção da imagem Docker.") from exc
     if result.returncode:
         raise ManifestError("A construção da imagem falhou. Confira a saída do Docker acima; nenhuma tentativa foi iniciada.")
-    identifier = _image_id(docker, name)
-    if not identifier:
-        raise ManifestError("A construção terminou, mas a imagem configurada não foi encontrada.")
-    console.print(f"Imagem preparada: {name}.", markup=False)
-    return {"image": name, "image_id": identifier, "created": True}

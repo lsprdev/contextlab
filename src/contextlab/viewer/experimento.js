@@ -245,22 +245,10 @@
     ["Revisão", "humana, com critérios de asserções comportamentais, alvo real, produção intacta e marcação de dublês"]];
   document.getElementById("exp-config").replaceChildren(...kv.flatMap(([k, v]) => [el("dt", {text: k}), el("dd", {text: v})]));
 
-  // ---- Navegação: Documentação ↔ Experimento, com endereço próprio (#experimento)
-  const views = {docs: document.getElementById("view-docs"), exp: document.getElementById("view-exp")};
-  const buttons = {docs: document.getElementById("nav-docs"), exp: document.getElementById("nav-exp")};
+  // ---- Exibição: a troca de abas fica em site-nav.js; aqui só se desenha ao abrir e ao redimensionar.
+  const view = document.getElementById("view-exp");
   let drawn = false;
   function drawAll() { drawApproval(); drawTokens(); drawEffort(); drawn = true; }
-  function go(page, push) {
-    for (const k of ["docs", "exp"]) {
-      views[k].hidden = k !== page;
-      if (k === page) buttons[k].setAttribute("aria-current", "page"); else buttons[k].removeAttribute("aria-current");
-    }
-    if (page === "exp" && !drawn) drawAll();
-    if (push) history.replaceState(null, "", page === "exp" ? "#experimento" : location.pathname);
-    window.scrollTo(0, 0);
-  }
-  buttons.exp.addEventListener("click", () => go("exp", true));
-  buttons.docs.addEventListener("click", () => go("docs", true));
-  new ResizeObserver(() => { if (drawn && !views.exp.hidden) { drawApproval(); drawTokens(); drawEffort(); } }).observe(views.exp);
-  if (location.hash === "#experimento") go("exp", false);
+  (window.contextlabSiteHooks ||= {}).exp = () => { if (!drawn) drawAll(); };
+  new ResizeObserver(() => { if (drawn && !view.hidden) drawAll(); }).observe(view);
 })();

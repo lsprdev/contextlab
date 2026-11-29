@@ -215,5 +215,5 @@ def test_manifest_hashes_and_evaluator_keep_original_source(tmp_path):
 ])
 def test_unparseable_material_is_not_forwarded(tmp_path, source):
     project = project_at(tmp_path, {"main.py": source})
-    with pytest.raises(ContextError, match="Cannot prepare documentation in main.py"):
+    with pytest.raises(ContextError, match="Não foi possível ler main.py"):
         sanitize_project(project)

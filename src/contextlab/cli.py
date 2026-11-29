@@ -23,7 +23,7 @@ def parser() -> argparse.ArgumentParser:
     prepare.add_argument("--target", required=True)
     prepare.add_argument("--condition", choices=["L", "R", "A"], required=True)
     prepare.add_argument("--out", type=Path, required=True)
-    validation = commands.add_parser("validate", help="Executar referências e testemunhos dos defeitos")
+    validation = commands.add_parser("validate", help="Executar referências e testemunhas dos defeitos")
     validation.add_argument("manifest", type=Path)
     validation.add_argument("--out", type=Path, required=True)
     validation.add_argument("--trusted-local", action="store_true", help="Somente demonstrações com código autoral confiável")

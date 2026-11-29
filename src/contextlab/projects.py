@@ -71,6 +71,19 @@ def save_project(folder: Path, config: dict, *, replace: bool = False) -> Path:
     return destination
 
 
+def unreadable_files(folder: Path, paths: list[str]) -> list[str]:
+    """Arquivos Python que a versão do Python em uso não consegue interpretar."""
+    result = []
+    for relative in paths:
+        if not relative.endswith(".py"):
+            continue
+        try:
+            ast.parse((folder / relative).read_text(encoding="utf-8"))
+        except (SyntaxError, ValueError, UnicodeDecodeError):
+            result.append(relative)
+    return result
+
+
 def discover_targets(folder: Path) -> list[dict]:
     source = folder / "src" if (folder / "src").is_dir() else folder
     result = []
@@ -126,6 +139,10 @@ def new_config(folder: Path, target: dict, references: list[str], *, mode: str,
         if not any(part in _EXCLUDED or part.startswith(".") for part in relative.parts):
             production.append(relative.as_posix())
     production = sorted(set(production))
+    # A visão de A só oferece arquivos que o Python do ContextLab consegue ler.
+    # Os ilegíveis (sintaxe de uma versão mais nova, por exemplo) continuam na
+    # avaliação, que usa o código completo do projeto.
+    readable = [path for path in production if path not in unreadable_files(folder, production)]
     return {"schema_version": 1, "phase": mode, "seed": 42,
             "conditions": conditions, "repetitions": repetitions,
             "limits": {"context_chars": 30000, "tool_calls": 20,
@@ -133,7 +150,7 @@ def new_config(folder: Path, target: dict, references: list[str], *, mode: str,
             "agents": agents,
             "evaluation": {"backend": "local" if mode == "demo" else "docker", "image": image},
             "projects": [{"id": folder.name, "root": ".", "source_roots": [source],
-                          "include": production,
+                          "include": readable,
                           "evaluation_include": sorted(set(production + [r.split("::")[0] for r in references])),
                           "targets": [{**target, "reference_tests": references, "defects": []}]}]}
 

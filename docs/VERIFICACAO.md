@@ -348,7 +348,7 @@ constituem evidência suficiente para liberar esta versão da coleta principal.
 Foi executado o manifesto `examples/demo.json`, em modo local confiável e
 sequencial, com os dois projetos autorais. As seis trajetórias produziram entregas
 e avaliações completas. As referências e os dois defeitos de fronteira foram
-validados por seus testemunhos.
+validados por suas testemunhas.
 
 Na revisão técnica da fixture de frete em L, realizada pelo Codex e identificada
 como tal no registro, as asserções observadas verificam
@@ -371,7 +371,7 @@ revisões da suíte de frete e seus logs permanecem em `run/loja__frete__fixture
 ## Verificação do avaliador Docker — 01/10/2026
 
 A imagem `contextlab-evaluator:local` foi construída com Python 3.12.11,
-pytest 8.4.2 e coverage 7.10.7. As referências e os testemunhos dos dois projetos
+pytest 8.4.2 e coverage 7.10.7. As referências e as testemunhas dos dois projetos
 também passaram pela validação em contêineres. A fixture de frete executou três
 testes com sucesso e cobriu as sete linhas e quatro saídas de ramificação do alvo.
 Essa execução separada permaneceu com revisão pendente e não substituiu os
@@ -400,7 +400,7 @@ correções, repetição de geração ou feedback do avaliador ao modelo.
 | agenda | A | 23 / 23 | Passou na referência; revisão humana pendente |
 
 As duas trajetórias A usaram `list_files` e `read_file` pelo MCP. Referências e
-testemunhos dos defeitos dos dois projetos foram validados novamente na imagem
+testemunhas dos defeitos dos dois projetos foram validados novamente na imagem
 Docker reconstruída. As suítes que passaram ainda não têm aprovação nem métricas
 principais de cobertura/detecção: passar na referência não substitui a revisão.
 Este piloto com duas funções e uma repetição verifica a integração; não permite

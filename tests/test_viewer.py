@@ -286,6 +286,16 @@ def test_build_site_publishes_only_documentation(tmp_path):
     assert html.index("contextlab-tema") < html.index("<style>")
 
 
+def test_build_site_adds_tutorial_tab_and_router_after_page_scripts(tmp_path):
+    html = build_site(tmp_path / "site").read_text(encoding="utf-8")
+    assert '<button id="nav-tut">Tutorial</button>' in html and '<main id="view-tut" hidden>' in html
+    assert 'id="tut-instalar"' in html and 'id="tut-limites"' in html
+    # Sem experimento, não há aba nem script do Experimento; o roteador vem por último.
+    assert 'id="nav-exp"' not in html
+    assert html.rindex("contextlabSiteHooks") > html.index('id="view-tut"')
+    assert "/Volumes/" not in html and "SANDISK" not in html
+
+
 def test_build_site_with_experiment_adds_page_without_local_data(tmp_path):
     root = Path(__file__).resolve().parents[1] / "experimento-tcc"
     if not (root / "resultados" / "coleta" / "tentativas").is_dir():
@@ -295,5 +305,6 @@ def test_build_site_with_experiment_adds_page_without_local_data(tmp_path):
     attempts = data["experiment"]["attempts"]
     assert len(attempts) == 108 and sum(a["approved"] for a in attempts) == 85
     assert '<button id="nav-exp">Experimento</button>' in html and 'id="view-exp"' in html
+    assert html.index('id="nav-docs"') < html.index('id="nav-tut"') < html.index('id="nav-exp"')
     serialized = json.dumps(data["experiment"])
     assert "/Users/" not in serialized and "/Volumes/" not in serialized and "test_code" not in serialized

@@ -193,7 +193,7 @@ def load_config(path: str | Path) -> dict:
                     if defect["path"] not in files or not defect["old"] or defect["old"] == defect["new"]:
                         raise ManifestError("Defeito exige arquivo incluído e alteração não vazia")
                     if defect["witness"].split("::")[0] not in files:
-                        raise ManifestError("Testemunho fora de evaluation_include")
+                        raise ManifestError("Testemunha fora de evaluation_include")
         if config["phase"] == "main":
             if (len(config["projects"]) != 4 or any(len(p["targets"]) != 3 for p in config["projects"])
                     or {a["kind"] for a in config["agents"]} != {"codex"}

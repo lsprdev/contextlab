@@ -1,0 +1,581 @@
+<style>
+/* Página Tutorial (somente no site). Terminais animados com saídas reais da execução de 28/11/2026. */
+#view-tut .lead { color: var(--ink); }
+#view-tut article a { color: var(--ink); text-underline-offset: 2px; }
+#view-tut .meta { color: var(--muted); font-size: 13px; margin: -4px 0 16px; }
+#view-tut .steps-intro { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin: 14px 0 18px; }
+#view-tut .steps-intro div { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); padding: 10px 12px; font-size: 13px; line-height: 1.5; }
+#view-tut .steps-intro b { display: block; font-size: 13.5px; margin-bottom: 2px; }
+#view-tut .num { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--panel-2); border: 1px solid var(--line); font: 600 12px var(--sans); margin-right: 8px; vertical-align: 2px; }
+#view-tut .callout { border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 8px; background: var(--panel); padding: 10px 14px; margin: 12px 0 16px; font-size: 13.5px; }
+#view-tut .callout.warn { border-left-color: var(--wait); }
+#view-tut .callout.no { border-left-color: var(--bad); }
+#view-tut .callout p:last-child { margin-bottom: 0; }
+#view-tut pre.file { margin: 8px 0 16px; }
+#view-tut .fname { font: 600 12px var(--mono); color: var(--muted); margin: 12px 0 -2px; }
+#view-tut table.doc td:first-child { white-space: normal; }
+#view-tut table.doc td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.term { margin: 10px 0 18px; border-radius: 10px; overflow: hidden; background: #0d0d10; border: 1px solid #1f1f24; color: #e4e4e7; }
+.term .tb { height: 30px; display: flex; align-items: center; gap: 7px; padding: 0 8px 0 12px; border-bottom: 1px solid #1f1f24; }
+.term .tb i { width: 10px; height: 10px; border-radius: 50%; background: #3f3f46; flex: none; }
+.term .tb i:nth-child(1) { background: #ff5f57; } .term .tb i:nth-child(2) { background: #febc2e; } .term .tb i:nth-child(3) { background: #28c840; }
+.term .tb span { margin-left: 6px; font-size: 11.5px; color: #71717a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.term .tb button { margin-left: auto; font: 500 11.5px var(--sans); color: #a1a1aa; background: none; border: 1px solid #2a2a30; border-radius: 6px; padding: 2px 8px; cursor: pointer; }
+.term .tb button + button { margin-left: 4px; }
+.term .tb button:hover { color: #e4e4e7; border-color: #3f3f46; }
+.term pre { margin: 0; padding: 10px 14px 12px; background: none; border: 0; border-radius: 0; color: inherit; font: 12px/1.6 var(--mono); overflow-x: auto; white-space: pre; min-height: 1.6em; }
+.term .c { color: #fafafa; } .term .c::before { content: "$ "; color: #22c55e; }
+.term .o { color: #a1a1aa; } .term .m { color: #71717a; font-style: italic; } .term .ok { color: #4ade80; } .term .wn { color: #fbbf24; }
+.term .cur { display: inline-block; width: 7px; height: 14px; background: #e4e4e7; vertical-align: -2px; animation: tut-blink 1s steps(1) infinite; }
+@keyframes tut-blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .term .cur { animation: none; } }
+</style>
+<main id="view-tut" hidden>
+  <div class="docs">
+    <nav class="toc" id="toc-tut" aria-label="Etapas do tutorial"><b>Tutorial</b></nav>
+    <article class="doc" id="tut">
+
+<section id="tut-inicio" data-title="Antes de começar">
+  <h2>Gerar testes para o backend de uma aplicação web</h2>
+  <p class="lead">Este tutorial leva você do zero até comparar as três estratégias de contexto numa função real. O exemplo é o <a href="https://github.com/fastapi/full-stack-fastapi-template">Full Stack FastAPI Template</a>, o modelo oficial de aplicação completa do FastAPI: frontend em React, backend em FastAPI e banco PostgreSQL.</p>
+  <p class="meta">Tudo o que aparece nos terminais foi executado em 28/11/2026, com o ContextLab deste repositório e o Codex. As saídas são reais; trechos longos foram cortados (<code>…</code>) e os caminhos da máquina foram trocados por <code>~/contextlab</code>.</p>
+  <div class="steps-intro">
+    <div><b>1. Preparar</b>Instalar o ContextLab e trazer o backend do projeto.</div>
+    <div><b>2. Configurar</b>Escolher a função, escrever o teste de referência e montar o avaliador.</div>
+    <div><b>3. Executar</b>O Codex escreve uma suíte por estratégia; o Docker avalia.</div>
+    <div><b>4. Revisar</b>Você inspeciona as suítes e compara L, R e A.</div>
+  </div>
+  <h3>O que você precisa ter instalado</h3>
+  <table class="doc">
+    <thead><tr><th>Ferramenta</th><th>Para que serve aqui</th></tr></thead>
+    <tbody>
+      <tr><td>macOS ou Linux</td><td>No Windows, use o WSL e siga os comandos dentro dele.</td></tr>
+      <tr><td>Python 3.11 ou mais novo</td><td>Executa o ContextLab.</td></tr>
+      <tr><td>Git</td><td>Baixa o ContextLab e o projeto a testar.</td></tr>
+      <tr><td>Docker, ligado</td><td>Avalia os testes gerados num contêiner isolado, sem rede.</td></tr>
+      <tr><td>Codex CLI, com login</td><td>Gera os testes. Instale pelo <a href="https://learn.chatgpt.com/docs/non-interactive-mode">guia do Codex</a> e entre com <code>codex login</code>, que cria <code>~/.codex/auth.json</code>.</td></tr>
+    </tbody>
+  </table>
+  <p>Confira as versões. Os números podem ser outros; o que importa é cada comando responder.</p>
+  <div class="term" data-title="terminal"><pre>$ python3 --version
+Python 3.12.16
+$ git --version
+git version 2.54.0 (Apple Git-157)
+$ docker version --format '{{.Server.Version}}'
+28.4.0
+$ codex --version
+codex-cli 0.170.0</pre></div>
+  <div class="callout warn"><p><strong>Consumo do modelo.</strong> Cada tentativa é uma sessão do Codex. Neste tutorial são três sessões, que somaram cerca de 59 mil <em>tokens</em> de entrada. Os passos até a seção <a href="#tutorial/tut-executar">Executar</a> não chamam o modelo.</p></div>
+</section>
+
+<section id="tut-instalar" data-title="Instalar o ContextLab">
+  <h2><span class="num">1</span>Instalar o ContextLab</h2>
+  <p>Clone o repositório e instale num ambiente virtual. O <code>-e</code> faz o comando usar o código desta pasta; mantenha-a, porque a imagem base do avaliador é construída a partir dela.</p>
+  <div class="term" data-title="terminal · ~"><pre>$ git clone https://github.com/lsprdev/contextlab.git
+Cloning into 'contextlab'...
+$ cd contextlab
+$ python3 -m venv .venv
+$ source .venv/bin/activate
+$ python -m pip install -e .
+$ contextlab --help
+usage: contextlab [-h]
+                  {plan,doctor,prepare,validate,freeze,run,review,report,serve}
+                  ...
+
+Experimentos L/R/A de geração de testes unitários
+…
+Uso por projeto: contextlab create NOME; contextlab NOME
+configure|setup|plan|context|run|runs|show|review|serve. Os comandos acima
+mantêm o acesso por manifesto.</pre></div>
+  <p>Daqui em diante, todos os comandos partem da pasta <code>contextlab</code>, com o ambiente ativo. Ao abrir outro terminal, repita <code>source .venv/bin/activate</code>.</p>
+</section>
+
+<section id="tut-projeto" data-title="Trazer o projeto">
+  <h2><span class="num">2</span>Trazer o projeto para o ContextLab</h2>
+  <p>Clone o template ao lado do ContextLab. Para obter os mesmos arquivos deste tutorial, fixe a versão usada aqui (<code>f8c6c14</code>, de 26/11/2026).</p>
+  <div class="term" data-title="terminal · ~/contextlab"><pre>$ git clone https://github.com/fastapi/full-stack-fastapi-template.git ../full-stack-fastapi-template
+$ git -C ../full-stack-fastapi-template checkout f8c6c14
+$ mkdir -p projects
+$ cp -R ../full-stack-fastapi-template/backend projects/fastapi-backend
+$ ls projects/fastapi-backend
+Dockerfile	README.md	alembic.ini	app		pyproject.toml	scripts		tests</pre></div>
+  <p>Cada projeto fica em <code>projects/NOME/</code>. Aqui só o <strong>backend</strong> é copiado, por dois motivos:</p>
+  <ul>
+    <li>O ContextLab procura o código na raiz da pasta ou em <code>src/</code>. No template, o backend está em <code>backend/app/</code>, e o código importa os próprios módulos como <code>app.utils</code>. Com a pasta <code>backend</code> como raiz, esses nomes funcionam.</li>
+    <li>O ContextLab gera e avalia testes em Python; o frontend em TypeScript não participa.</li>
+  </ul>
+  <p>O projeto original não é modificado: o ContextLab trabalha sobre esta cópia e, na avaliação, sobre cópias temporárias dela.</p>
+</section>
+
+<section id="tut-funcao" data-title="Escolher a função">
+  <h2><span class="num">3</span>Escolher a função</h2>
+  <p>Comece por uma função com regra clara, que não dependa de banco, rede ou relógio externo. Aqui o alvo é <code>verify_password_reset_token</code>, em <code>app/utils.py</code>: ela recebe o <em>token</em> enviado no e-mail de redefinição de senha e devolve o e-mail do usuário, ou <code>None</code> se o <em>token</em> for inválido.</p>
+  <div class="fname">app/utils.py</div>
+  <pre class="file">def generate_password_reset_token(email: str) -&gt; str:
+    delta = timedelta(hours=settings.EMAIL_RESET_TOKEN_EXPIRE_HOURS)
+    now = datetime.now(UTC)
+    expires = now + delta
+    exp = expires.timestamp()
+    encoded_jwt = jwt.encode(
+        {"exp": exp, "nbf": now, "sub": email},
+        settings.SECRET_KEY,
+        algorithm=security.ALGORITHM,
+    )
+    return encoded_jwt
+
+
+def verify_password_reset_token(token: str) -&gt; str | None:
+    try:
+        decoded_token = jwt.decode(
+            token, settings.SECRET_KEY, algorithms=[security.ALGORITHM]
+        )
+        return str(decoded_token["sub"])
+    except InvalidTokenError:
+        return None</pre>
+  <p>É uma boa escolha para comparar as estratégias: a regra é de segurança (prazo, assinatura e algoritmo), e a função depende de definições de outros arquivos, a chave em <code>app/core/config.py</code> e o algoritmo em <code>app/core/security.py</code>. Assim, o contexto de R pode diferir do de L, e A tem o que explorar.</p>
+</section>
+
+<section id="tut-referencia" data-title="Teste de referência">
+  <h2><span class="num">4</span>Escrever o teste de referência</h2>
+  <p>O teste de referência define o comportamento correto. O ContextLab o executa antes de chamar o agente, para confirmar que o ambiente funciona, e o usa para validar os defeitos controlados. <strong>O agente nunca o vê.</strong> Crie a pasta <code>reference/</code> no projeto; ela fica fora do contexto automaticamente.</p>
+  <div class="fname">projects/fastapi-backend/reference/test_ref_tokens.py</div>
+  <pre class="file">"""Testes de referência de verify_password_reset_token (tutorial do ContextLab)."""
+from datetime import UTC, datetime, timedelta
+
+import jwt
+
+from app.core.config import settings
+from app.utils import generate_password_reset_token, verify_password_reset_token
+
+
+def test_token_valido_devolve_o_email():
+    token = generate_password_reset_token("ana@example.com")
+    assert verify_password_reset_token(token) == "ana@example.com"
+
+
+def test_token_com_outra_chave_e_recusado():
+    token = jwt.encode({"sub": "ana@example.com"}, "outra-chave", algorithm="HS256")
+    assert verify_password_reset_token(token) is None
+
+
+def test_token_expirado_e_recusado():
+    passado = datetime.now(UTC) - timedelta(hours=1)
+    token = jwt.encode({"exp": passado.timestamp(), "sub": "ana@example.com"},
+                       settings.SECRET_KEY, algorithm="HS256")
+    assert verify_password_reset_token(token) is None
+
+
+def test_texto_que_nao_e_token_e_recusado():
+    assert verify_password_reset_token("isto-nao-e-um-token") is None</pre>
+  <div class="callout"><p><strong>Por que não usar os testes do próprio projeto?</strong> Em muitos projetos dá: basta indicar o arquivo. Neste template, o <code>tests/conftest.py</code> conecta a um PostgreSQL antes de qualquer teste, e o avaliador do ContextLab não sobe banco de dados. Um arquivo pequeno, só com o que importa para a função, resolve.</p></div>
+</section>
+
+<section id="tut-cadastro" data-title="Cadastrar o projeto">
+  <h2><span class="num">5</span>Cadastrar o projeto</h2>
+  <p><code>contextlab create</code> lê o código sem executá-lo, lista as funções encontradas e faz algumas perguntas. Responda com o número da função, o caminho do teste de referência, o modo <code>pilot</code> (que chama o Codex), as estratégias, as repetições, o modelo e o arquivo de login.</p>
+  <div class="term" data-title="terminal · ~/contextlab"><pre>$ contextlab create fastapi-backend
+┏━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ Opção ┃ Arquivo                                          ┃ Função                                ┃
+┡━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ 1     │ app/alembic/env.py                               │ get_url                               │
+│ 2     │ app/alembic/env.py                               │ run_migrations_offline                │
+…
+│ 56    │ app/utils.py                                     │ generate_password_reset_token         │
+│ 57    │ app/utils.py                                     │ verify_password_reset_token           │
+└───────┴──────────────────────────────────────────────────┴───────────────────────────────────────┘
+Função a testar: 57
+Caminho do teste de referência (ex.: tests/test_conversao.py): reference/test_ref_tokens.py
+Modo: demo usa testes escritos; pilot chama o Codex [demo/pilot] (demo): pilot
+Estratégias (separadas por vírgula) (L): L,R,A
+Repetições (1): 1
+Identificador do modelo do Codex: gpt-6.2-sol
+Arquivo de login do Codex (criado por codex login) (~/.codex/auth.json):
+Projeto cadastrado: ~/contextlab/projects/fastapi-backend/contextlab.json
+Aviso: o Python 3.12 não conseguiu ler 1 arquivo(s), que ficaram fora da visão do agente na
+estratégia A e continuam na avaliação:
+  app/api/deps.py
+Isso costuma indicar sintaxe de uma versão mais nova do Python. Para incluí-los, execute o
+ContextLab com essa versão.
+Próximo passo: contextlab fastapi-backend plan
+Prepare a imagem do avaliador com: contextlab fastapi-backend setup
+Limites iniciais são didáticos; não representam calibração para a coleta principal.</pre></div>
+  <p>As mesmas respostas podem ser dadas por opções, o que é útil para scripts:</p>
+  <div class="term" data-title="terminal · ~/contextlab"><pre>$ contextlab create fastapi-backend --target app/utils.py:verify_password_reset_token --reference reference/test_ref_tokens.py --mode pilot --conditions L R A --repetitions 1 --model gpt-6.2-sol --auth-file ~/.codex/auth.json</pre></div>
+  <div class="callout warn"><p><strong>O aviso sobre <code>app/api/deps.py</code>.</strong> O template declara Python 3.14 e usa, nesse arquivo, a forma <code>except A, B:</code>, que só existe a partir dessa versão. O ContextLab, rodando em 3.12, não consegue analisá-lo; por isso o deixa fora do que o agente pode consultar em A e o mantém na avaliação. A função escolhida não depende dele, e o restante do backend roda em 3.12.</p></div>
+  <p>O cadastro fica em <code>projects/fastapi-backend/contextlab.json</code>. O ContextLab guarda o caminho do login, nunca o conteúdo da credencial.</p>
+</section>
+
+<section id="tut-defeitos" data-title="Defeitos controlados">
+  <h2><span class="num">6</span>Definir defeitos controlados (opcional)</h2>
+  <p>Passar nos testes não mostra se a suíte percebe um erro. Para medir isso, descreva alterações incorretas na função. Cada uma tem uma <strong>testemunha</strong>: um teste de referência que passa no código original e falha na versão alterada. Edite a lista <code>defects</code> do alvo no <code>contextlab.json</code>:</p>
+  <div class="fname">projects/fastapi-backend/contextlab.json (trecho)</div>
+  <pre class="file">"targets": [{
+  "id": "verify_password_reset_token",
+  "path": "app/utils.py",
+  "symbol": "verify_password_reset_token",
+  "import": "app.utils:verify_password_reset_token",
+  "reference_tests": ["reference/test_ref_tokens.py"],
+  "defects": [
+    {"id": "aceita-token-expirado",
+     "path": "app/utils.py",
+     "old": "algorithms=[security.ALGORITHM]",
+     "new": "algorithms=[security.ALGORITHM], options={\"verify_exp\": False}",
+     "witness": "reference/test_ref_tokens.py::test_token_expirado_e_recusado"},
+    {"id": "aceita-outra-chave",
+     "path": "app/utils.py",
+     "old": "token, settings.SECRET_KEY, algorithms",
+     "new": "token, settings.SECRET_KEY, options={\"verify_signature\": False}, algorithms",
+     "witness": "reference/test_ref_tokens.py::test_token_com_outra_chave_e_recusado"}
+  ]
+}]</pre>
+  <ul>
+    <li>O primeiro defeito para de conferir o prazo; o segundo, a assinatura. São falhas de segurança reais, do tipo que um teste deveria pegar.</li>
+    <li>O trecho de <code>old</code> precisa aparecer <strong>exatamente uma vez</strong> no arquivo. O ContextLab aplica a troca só em cópias temporárias.</li>
+    <li>Sem defeitos (<code>"defects": []</code>), tudo funciona, mas a detecção de defeitos não é medida.</li>
+  </ul>
+</section>
+
+<section id="tut-avaliador" data-title="Preparar o avaliador">
+  <h2><span class="num">7</span>Preparar o avaliador</h2>
+  <p>Os testes rodam num contêiner Docker sem rede. A imagem base traz Python, pytest e coverage; o backend precisa das próprias dependências e das variáveis de configuração. Crie um Dockerfile no projeto:</p>
+  <div class="fname">projects/fastapi-backend/Dockerfile.contextlab</div>
+  <pre class="file"># Avaliador do ContextLab para o backend do Full Stack FastAPI Template.
+FROM contextlab-evaluator:local
+
+# Dependências que app/utils.py importa, nas versões do uv.lock do projeto.
+RUN python -m pip install --no-cache-dir \
+    pydantic==2.13.5 pydantic-settings==2.15.0 email-validator==2.3.0 \
+    pyjwt==2.15.0 "pwdlib[argon2,bcrypt]==0.3.1" emails==1.1.2 jinja2==3.1.6
+
+# A configuração do backend é lida de variáveis de ambiente ao importar app.
+# Valores fictícios: nenhum banco é acessado nos testes desta função.
+ENV FASTAPI_ENV=development \
+    PROJECT_NAME="Full Stack FastAPI Project" \
+    SECRET_KEY=chave-de-teste-do-contextlab \
+    DATABASE_URL=postgresql://postgres:senha@localhost:5432/app \
+    FIRST_SUPERUSER=admin@example.com \
+    FIRST_SUPERUSER_PASSWORD=senha-de-teste</pre>
+  <ul>
+    <li><strong>Dependências:</strong> instale só o que a função importa, com as versões fixadas no arquivo de travamento do projeto (aqui, <code>uv.lock</code>).</li>
+    <li><strong>Variáveis:</strong> o template monta a configuração (<code>settings</code>) ao importar qualquer módulo e exige chave, banco e administrador. Sem elas, até o teste de referência falha na importação.</li>
+  </ul>
+  <p>Dê um nome à imagem e construa-a. Se a imagem base ainda não existir, o <code>setup</code> a constrói antes.</p>
+  <div class="term" data-title="terminal · ~/contextlab"><pre>$ contextlab fastapi-backend configure --image fastapi-backend-avaliador:1
+Configuração atualizada. Os lotes anteriores conservam suas configurações e
+resultados.
+Próximo passo: contextlab fastapi-backend setup
+$ contextlab fastapi-backend setup --dockerfile Dockerfile.contextlab
+Construindo fastapi-backend-avaliador:1 com ~/contextlab/projects/fastapi-backend/Dockerfile.contextlab…
+A preparação pode baixar dependências. Nenhum agente será chamado.
+…
+ - SecretsUsedInArgOrEnv: Do not use ARG or ENV instructions for sensitive data (ENV "SECRET_KEY") (line 11)
+ - SecretsUsedInArgOrEnv: Do not use ARG or ENV instructions for sensitive data (ENV "FIRST_SUPERUSER_PASSWORD") (line 11)
+Imagem preparada: fastapi-backend-avaliador:1.
+Próximo passo: contextlab fastapi-backend plan; depois contextlab
+fastapi-backend run</pre></div>
+  <p>Os avisos <code>SecretsUsedInArgOrEnv</code> do Docker podem ser ignorados aqui: os valores são fictícios e a imagem não sai da sua máquina. Num projeto com segredos reais, nunca os coloque no Dockerfile.</p>
+</section>
+
+<section id="tut-conferir" data-title="Conferir antes de executar">
+  <h2><span class="num">8</span>Conferir antes de executar</h2>
+  <p><code>plan</code> mostra as tentativas na ordem sorteada, e <code>context</code> mostra exatamente o que o agente vai receber em cada estratégia. Nenhum dos dois chama o modelo.</p>
+  <div class="term" data-title="terminal · ~/contextlab"><pre>$ contextlab fastapi-backend plan
+fastapi-backend: modo pilot, 3 tentativa(s). Nenhuma geração iniciada.
+┏━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━━━━━┓
+┃ Ordem ┃ Função                      ┃ Agente ┃ Estratégia ┃ Repetição ┃
+┡━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━━━━━┩
+│ 1     │ verify_password_reset_token │ codex  │ R          │ 1         │
+│ 2     │ verify_password_reset_token │ codex  │ L          │ 1         │
+│ 3     │ verify_password_reset_token │ codex  │ A          │ 1         │
+└───────┴─────────────────────────────┴────────┴────────────┴───────────┘
+$ contextlab fastapi-backend context --condition L
+Estratégia L; 1 arquivo(s)/trecho(s) disponíveis.
+### app/utils.py (original lines 1-125)
+import logging
+…
+$ contextlab fastapi-backend context --condition R
+Estratégia R; 2 arquivo(s)/trecho(s) disponíveis.
+### app/utils.py (original lines 1-125)
+…
+### app/core/security.py::L19-L19 (original lines 19-19)
+…
+$ contextlab fastapi-backend context --condition A
+Estratégia A; 22 arquivo(s)/trecho(s) disponíveis.
+app/__init__.py
+app/alembic/env.py
+…</pre></div>
+  <ul>
+    <li><strong>L</strong> recebe só <code>app/utils.py</code>, inteiro.</li>
+    <li><strong>R</strong> acrescenta a linha que define <code>ALGORITHM</code> em <code>security.py</code>. A chave (<code>settings.SECRET_KEY</code>) não entra: <code>settings</code> é um objeto criado em tempo de execução, e o ContextLab não adivinha o que ele contém.</li>
+    <li><strong>A</strong> não recebe nada pronto: tem 22 arquivos para listar, ler e buscar.</li>
+  </ul>
+</section>
+
+<section id="tut-executar" data-title="Executar">
+  <h2><span class="num">9</span>Executar</h2>
+  <p><code>run</code> executa de novo os testes de referência e as testemunhas no avaliador, congela a configuração e só então chama o Codex, uma vez por tentativa. O agente entrega uma única suíte, sem ver resultados nem corrigir nada; a suíte é avaliada logo depois.</p>
+  <div class="term" data-title="terminal · ~/contextlab"><pre>$ contextlab fastapi-backend run
+Lote: 20261128-202027-9900dd
+Validando referências e defeitos; depois será iniciada a geração.
+Tentativas processadas: 3. Para consultar: contextlab fastapi-backend runs
+Passar nos testes ainda exige revisão antes da aprovação.</pre></div>
+  <p>Neste exemplo, cada geração levou entre 25 e 35 segundos, e cada avaliação, menos de 5. Se a execução for interrompida, continue o mesmo lote com <code>contextlab fastapi-backend run --resume LOTE</code>: o que já foi registrado não é refeito.</p>
+  <div class="callout"><p><strong>Congelado não muda.</strong> O lote guarda <em>hashes</em> da configuração, dos arquivos do projeto e do próprio ContextLab. Se algum deles mudar, o ContextLab se recusa a continuar ou revisar aquele lote e pede um novo. Por isso, não atualize o ContextLab no meio de um lote.</p></div>
+</section>
+
+<section id="tut-resultados" data-title="Ver os resultados">
+  <h2><span class="num">10</span>Ver os resultados</h2>
+  <div class="term" data-title="terminal · ~/contextlab"><pre>$ contextlab fastapi-backend runs
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━┳━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━┓
+┃ ID                        ┃ Função                      ┃ Modo  ┃ Estratégia/rep. ┃ Situação           ┃
+┡━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━╇━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━┩
+│ 20261128-202027-9900dd/01 │ verify_password_reset_token │ pilot │ R/1             │ Aguardando revisão │
+│ 20261128-202027-9900dd/02 │ verify_password_reset_token │ pilot │ L/1             │ Aguardando revisão │
+│ 20261128-202027-9900dd/03 │ verify_password_reset_token │ pilot │ A/1             │ Aguardando revisão │
+└───────────────────────────┴─────────────────────────────┴───────┴─────────────────┴────────────────────┘
+Detalhes dos testes: contextlab fastapi-backend show ID
+$ contextlab fastapi-backend show 20261128-202027-9900dd/02
+11 passaram
+Situação da suíte: Aguardando revisão.
+Casos na versão original do projeto; cada linha corresponde a um caso, inclusive parâmetros.
+Coletados: 11 · Com registro de execução: 11
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━┓
+┃ Caso                                             ┃ Resultado ┃
+┡━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━┩
+│ test_returns_subject_from_valid_token            │ Passou    │
+│ test_rejects_token_outside_validity_window[exp]  │ Passou    │
+│ test_rejects_token_outside_validity_window[nbf]  │ Passou    │
+│ test_rejects_token_signed_with_another_key       │ Passou    │
+│ test_rejects_token_signed_with_another_algorithm │ Passou    │
+│ test_rejects_malformed_token[]                   │ Passou    │
+│ test_rejects_malformed_token[not-a-jwt]          │ Passou    │
+│ test_missing_subject_raises_key_error            │ Passou    │
+│ test_converts_decoded_subject_to_string          │ Passou    │
+│ test_handles_base_invalid_token_error            │ Passou    │
+│ test_propagates_unexpected_decoder_error         │ Passou    │
+└──────────────────────────────────────────────────┴───────────┘
+Os critérios automáticos passaram; falta a inspeção humana para aprovar a suíte.</pre></div>
+  <p>Passar nos testes deixa a suíte <strong>aguardando revisão</strong>: um teste pode passar sem verificar nada útil. Leia o código entregue com <code>show ID --code</code>. Um trecho da suíte de L:</p>
+  <div class="term" data-title="terminal · ~/contextlab"><pre>$ contextlab fastapi-backend show 20261128-202027-9900dd/02 --code
+…
+Código entregue
+   11 @pytest.fixture
+   12 def signing_key(monkeypatch):
+   13     key = 'password-reset-unit-test-signing-key-0123456789-abcdefghijklmnop'
+   14     monkeypatch.setattr(utils.settings, 'SECRET_KEY', key)
+   15     return key
+…
+   35 @pytest.mark.parametrize('claim', ['exp', 'nbf'])
+   36 def test_rejects_token_outside_validity_window(signing_key, valid_claims, claim):
+   37     if claim == 'exp':
+   38         valid_claims['exp'] = valid_claims['nbf'] + timedelta(minutes=1)
+   39     else:
+   40         valid_claims['nbf'] = valid_claims['exp'] - timedelta(minutes=1)
+   41     token = jwt.encode(valid_claims, signing_key, algorithm=utils.security.ALGORITHM)
+   42
+   43     assert verify_password_reset_token(token) is None
+…</pre></div>
+</section>
+
+<section id="tut-revisar" data-title="Revisar">
+  <h2><span class="num">11</span>Revisar as suítes</h2>
+  <p>A revisão humana decide a aprovação. <code>review ID</code> mostra a suíte e pergunta:</p>
+  <ul>
+    <li>As asserções verificam o comportamento esperado?</li>
+    <li>A função-alvo foi preservada, sem ser substituída por um <em>mock</em>?</li>
+    <li>O código de produção foi preservado?</li>
+    <li>A suíte substitui dependências por dublês (<em>mock</em>, <em>stub</em>, <em>fake</em>)? Isso não reprova; só fica marcado.</li>
+  </ul>
+  <p>Nas três suítes deste exemplo, as respostas foram sim, sim, sim e sim: todas usam um dublê de <code>jwt.decode</code> em um caso, para checar a conversão do e-mail em texto. As mesmas respostas podem ir por opções:</p>
+  <div class="term" data-title="terminal · ~/contextlab"><pre>$ contextlab fastapi-backend review 20261128-202027-9900dd/02 --reviewer seu-nome --behavioral-assertions yes --no-target-mock yes --no-production-changes yes --dependency-doubles yes
+…
+Revisão registrada: approved.
+Defeitos controlados
+aceita-token-expirado: aguardando atribuição
+  test_rejects_token_outside_validity_window[exp] (verificação): AssertionError: assert
+'Case.Sensitive+reset@example.com' is None
+  test_converts_decoded_subject_to_string (erro): TypeError:
+test_converts_decoded_subject_to_string.&lt;locals&gt;.decode() got an unexpected keyword argument
+'options'
+aceita-outra-chave: aguardando atribuição
+  test_rejects_token_outside_validity_window[exp] (verificação): AssertionError: assert
+'Case.Sensitive+reset@example.com' is None
+…
+  test_rejects_token_signed_with_another_key (verificação): AssertionError: assert
+'Case.Sensitive+reset@example.com' is None
+…
+Atribua cada defeito na revisão com --defect-attribution ID=yes quando alguma falha de
+verificação decorrer do comportamento alterado, ou ID=no caso contrário.</pre></div>
+  <p>Aprovada a suíte, o ContextLab a executa contra cada defeito e lista o que falhou. Cabe a você dizer se a falha <strong>vem do comportamento alterado</strong>:</p>
+  <ul>
+    <li>Com o prazo desligado, <code>…window[exp]</code> esperava <code>None</code> e recebeu o e-mail: é a regra quebrada aparecendo. Atribua <code>yes</code>.</li>
+    <li>O <code>TypeError</code> vem do dublê, que não aceita o argumento novo <code>options</code>. Sozinho, não contaria como detecção.</li>
+  </ul>
+  <div class="term" data-title="terminal · ~/contextlab"><pre>$ contextlab fastapi-backend review 20261128-202027-9900dd/02 --reviewer seu-nome --behavioral-assertions yes --no-target-mock yes --no-production-changes yes --dependency-doubles yes --defect-attribution aceita-token-expirado=yes --defect-attribution aceita-outra-chave=yes
+…
+Revisão registrada: approved.
+$ contextlab fastapi-backend runs
+…
+│ 20261128-202027-9900dd/01 │ verify_password_reset_token │ pilot │ R/1             │ Aprovada │
+│ 20261128-202027-9900dd/02 │ verify_password_reset_token │ pilot │ L/1             │ Aprovada │
+│ 20261128-202027-9900dd/03 │ verify_password_reset_token │ pilot │ A/1             │ Aprovada │
+…</pre></div>
+  <p>Repita para <code>/01</code> e <code>/03</code>. A revisão é registrada com o seu nome e nunca apaga a avaliação inicial.</p>
+</section>
+
+<section id="tut-comparar" data-title="Comparar as estratégias">
+  <h2><span class="num">12</span>Comparar as estratégias</h2>
+  <p>As três suítes foram aprovadas, executaram todas as linhas da função e detectaram os dois defeitos. A diferença ficou no esforço:</p>
+  <table class="doc">
+    <thead><tr><th>Estratégia</th><th>Casos</th><th>Contexto entregue</th><th>Consultas</th><th><em>Tokens</em> de entrada</th><th>Geração</th></tr></thead>
+    <tbody>
+      <tr><td><strong>L</strong> local</td><td class="n">11</td><td class="n">3.974 caracteres</td><td class="n">0</td><td class="n">7.181</td><td class="n">25 s</td></tr>
+      <tr><td><strong>R</strong> recuperado</td><td class="n">13</td><td class="n">4.111 caracteres</td><td class="n">1</td><td class="n">14.510</td><td class="n">28 s</td></tr>
+      <tr><td><strong>A</strong> autônomo</td><td class="n">12</td><td class="n">9.071 caracteres</td><td class="n">4</td><td class="n">37.395</td><td class="n">35 s</td></tr>
+    </tbody>
+  </table>
+  <p>Em A, o agente listou os arquivos e leu <code>app/utils.py</code>, <code>app/core/security.py</code> e <code>app/core/config.py</code>. Por ter lido a configuração, a suíte de A define as próprias variáveis de ambiente antes de importar o módulo; L e R, sem esse arquivo, trocaram a chave diretamente no objeto <code>settings</code>. Com uma repetição por estratégia, isso é uma ilustração, não um resultado: para comparar de verdade, aumente as repetições com <code>configure --repetitions</code>.</p>
+  <p>Para ver tudo no navegador, com o contexto entregue, as consultas e os casos de cada tentativa:</p>
+  <div class="term" data-title="terminal · ~/contextlab"><pre>$ contextlab fastapi-backend serve</pre></div>
+  <p>Os arquivos ficam em <code>projects/fastapi-backend/runs/LOTE/</code>. Em <code>results/</code> estão <code>report.md</code>, <code>results.csv</code> e uma pasta por tentativa, com o enunciado, o contexto, a resposta do agente, a suíte e as avaliações.</p>
+</section>
+
+<section id="tut-limites" data-title="O que ainda não dá">
+  <h2>O que ainda não dá para fazer</h2>
+  <p>Esta versão do ContextLab avalia <strong>testes unitários de funções Python</strong> num contêiner isolado. Num backend, isso cobre bem regras de negócio, validações, cálculos e utilitários. Ainda ficam de fora:</p>
+  <div class="callout no">
+    <ul>
+      <li><strong>Frontend.</strong> Só testes em Python são gerados e avaliados.</li>
+      <li><strong>Rotas HTTP com banco real.</strong> O avaliador não sobe PostgreSQL, filas nem outros serviços. Funções que abrem conexão por conta própria não podem ser avaliadas; as que recebem a sessão como parâmetro podem, se o teste criar um banco em memória.</li>
+      <li><strong>Plugins do pytest e <code>conftest.py</code> do projeto.</strong> O avaliador usa a própria configuração e desativa plugins. Projetos que dependem de <code>pytest-django</code>, <code>pytest-asyncio</code> ou de <em>fixtures</em> globais precisam de adaptação; em geral, isso inclui projetos Django.</li>
+      <li><strong>Python mais novo que o do ContextLab.</strong> Arquivos com sintaxe que a versão em uso não entende ficam fora da visão de A (como <code>app/api/deps.py</code> aqui). Para incluí-los, execute o ContextLab com a mesma versão do projeto.</li>
+      <li><strong>Configuração automática do ambiente.</strong> Dependências e variáveis do projeto vão no Dockerfile, à mão, como no passo 7.</li>
+      <li><strong>Vários alvos pelo <code>create</code>.</strong> O cadastro cria um alvo. Para vários projetos, funções e repetições sorteadas, use a <a href="#docs/doc-comandos">interface por manifesto</a>.</li>
+      <li><strong>Outros agentes.</strong> A geração usa o Codex.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="tut-problemas" data-title="Problemas comuns">
+  <h2>Problemas comuns</h2>
+  <table class="doc">
+    <thead><tr><th>Mensagem</th><th>O que fazer</th></tr></thead>
+    <tbody>
+      <tr><td><code>Docker indisponível. Inicie o serviço Docker e repita setup.</code></td><td>Abra o Docker Desktop (ou inicie o serviço) e confira com <code>docker info</code>.</td></tr>
+      <tr><td><code>Falta configurar: Função a testar. Use um terminal interativo ou as opções de --help.</code></td><td>O comando rodou sem terminal interativo. Passe as respostas por opções, como em <code>create --target … --reference …</code>.</td></tr>
+      <tr><td><code>Não foi possível ler app/… (SyntaxError).</code></td><td>O arquivo usa sintaxe de um Python mais novo. Retire-o de <code>include</code> no <code>contextlab.json</code> ou execute o ContextLab com essa versão.</td></tr>
+      <tr><td>Referência falha com <code>ValidationError</code> de <code>Settings</code></td><td>Faltam variáveis de ambiente que o projeto lê ao ser importado. Acrescente-as com <code>ENV</code> no Dockerfile e repita <code>setup</code> com outro nome de imagem.</td></tr>
+      <tr><td>Referência falha com <code>ModuleNotFoundError</code></td><td>Falta uma dependência na imagem. Acrescente-a ao <code>pip install</code> do Dockerfile e construa uma imagem com outro nome.</td></tr>
+      <tr><td><code>Código do ContextLab mudou; gere outro lock após validar</code></td><td>O ContextLab foi atualizado depois do congelamento. Volte à versão usada no lote ou execute um lote novo.</td></tr>
+    </tbody>
+  </table>
+  <p>Mais detalhes estão na <a href="#docs">documentação</a> e no <a href="https://github.com/lsprdev/contextlab">repositório</a>.</p>
+</section>
+
+    </article>
+  </div>
+</main>
+<script>
+// Tutorial: sumário com a etapa atual e terminais que digitam os comandos e mostram as saídas reais.
+(() => {
+  const view = document.getElementById("view-tut");
+  if (!view) return;
+  const toc = document.getElementById("toc-tut");
+  const sections = [...view.querySelectorAll("#tut > section")];
+  for (const section of sections) {
+    const link = document.createElement("a");
+    link.href = "#tutorial/" + section.id;
+    link.textContent = section.dataset.title;
+    toc.append(link);
+  }
+  const links = [...toc.querySelectorAll("a")];
+  const spy = new IntersectionObserver(entries => {
+    for (const entry of entries) if (entry.isIntersecting)
+      links.forEach(a => {
+        const on = a.getAttribute("href") === "#tutorial/" + entry.target.id;
+        a.classList.toggle("on", on);
+        if (on && toc.scrollWidth > toc.clientWidth) toc.scrollTo({left: a.offsetLeft - 14, behavior: "smooth"});
+      });
+  }, {rootMargin: "-90px 0px -65% 0px"});
+  sections.forEach(s => spy.observe(s));
+
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  function classify(line) {
+    if (line.startsWith("$ ")) return ["c", line.slice(2)];
+    if (line === "…" || line.startsWith("# ")) return ["m", line];
+    if (/^(Aviso|Isso costuma)|SecretsUsedInArgOrEnv/.test(line)) return ["wn", line];
+    if (/^(Imagem preparada|Revisão registrada|Projeto cadastrado)/.test(line)) return ["ok", line];
+    return ["o", line];
+  }
+  function lineEl(kind, text) {
+    const span = document.createElement("span");
+    span.className = kind;
+    span.textContent = text;
+    return span;
+  }
+  for (const term of view.querySelectorAll(".term")) {
+    const pre = term.querySelector("pre");
+    const lines = pre.textContent.split("\n").map(classify);
+    const bar = document.createElement("div");
+    bar.className = "tb";
+    bar.innerHTML = "<i></i><i></i><i></i>";
+    const title = document.createElement("span");
+    title.textContent = term.dataset.title || "terminal";
+    const copy = document.createElement("button");
+    copy.type = "button"; copy.textContent = "Copiar comandos";
+    copy.title = "Copia só os comandos, sem as saídas";
+    const replay = document.createElement("button");
+    replay.type = "button"; replay.textContent = "Repetir";
+    bar.append(title, copy, replay);
+    term.prepend(bar);
+    const commands = lines.filter(([k]) => k === "c").map(([, t]) => t).join("\n");
+    copy.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(commands); copy.textContent = "Copiado"; }
+      catch (error) { copy.textContent = "Não foi possível copiar"; }
+      setTimeout(() => { copy.textContent = "Copiar comandos"; }, 1600);
+    });
+    let run = 0;
+    function render(all) {
+      pre.replaceChildren();
+      for (const [kind, text] of all) pre.append(lineEl(kind, text), "\n");
+    }
+    async function play() {
+      const my = ++run;
+      // Mantém a altura final durante a animação: a página não pula e os links para etapas continuam certos.
+      pre.style.minHeight = pre.offsetHeight + "px";
+      pre.replaceChildren();
+      const fast = lines.length > 18;
+      for (const [kind, text] of lines) {
+        if (my !== run) return;
+        if (kind === "c") {
+          const span = lineEl("c", "");
+          const cursor = document.createElement("span");
+          cursor.className = "cur";
+          pre.append(span, cursor);
+          const step = text.length > 70 ? 2 : 1;
+          for (let i = 0; i < text.length; i += step) {
+            if (my !== run) return;
+            span.textContent = text.slice(0, i + step);
+            await sleep(16);
+          }
+          await sleep(260);
+          cursor.remove();
+          pre.append("\n");
+        } else {
+          pre.append(lineEl(kind, text), "\n");
+          await sleep(fast ? 22 : 70);
+        }
+      }
+    }
+    render(lines);
+    if (reduce) { replay.hidden = true; continue; }
+    replay.addEventListener("click", play);
+    // Anima uma vez, quando o terminal aparece pela primeira vez na tela.
+    const watcher = new IntersectionObserver(entries => {
+      if (entries.some(e => e.isIntersecting)) { watcher.disconnect(); play(); }
+    }, {threshold: 0.25});
+    watcher.observe(term);
+  }
+})();
+</script>

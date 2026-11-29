@@ -476,7 +476,7 @@ Todos os comandos também aceitam `-h` / `--help`.
 | `contextlab plan MANIFESTO` | Mostra o plano em JSON, sem geração. | Nenhuma. |
 | `contextlab doctor MANIFESTO` | Verifica executáveis e capacidades dos adaptadores, sem pedir geração ao modelo. | Nenhuma. |
 | `contextlab prepare MANIFESTO --project PROJETO --target ALVO --condition L --out PASTA` | Salva `context.json` e `initial.txt` em uma pasta nova. | `--condition` também aceita `R` e `A`. |
-| `contextlab validate MANIFESTO --out PASTA` | Executa referências e testemunhos dos defeitos, salvando a validação. | `--trusted-local`. |
+| `contextlab validate MANIFESTO --out PASTA` | Executa referências e testemunhas dos defeitos, salvando a validação. | `--trusted-local`. |
 | `contextlab freeze MANIFESTO --out ARQUIVO.lock.json` | Congela configuração, fontes, ambiente e ordem. Não gera testes. | `--evidence EVIDENCIAS.json`; exigida com evidências válidas para `main`. |
 | `contextlab run ARQUIVO.lock.json --out PASTA` | Executa o plano congelado. | `--trusted-local`, `--max-runs NUMERO`, `--resume`. |
 | `contextlab review PASTA_DA_TENTATIVA --reviewer "Seu nome" --behavioral-assertions yes --no-target-mock yes --no-production-changes yes --dependency-doubles no` | Registra a inspeção e reavalia a entrega. Os valores devem refletir a conferência; também aceitam `no`. `--dependency-doubles` marca se a suíte trocou dependências da função alvo por dublês: é registrado para análise separada e não decide a aprovação. | `--http-requests yes` ou `no` para alvos HTTP; `--trusted-local`; `--defect-attribution ID_DO_DEFEITO=yes` ou `no`, repetível. |

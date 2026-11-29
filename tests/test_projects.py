@@ -40,6 +40,33 @@ def test_create_links_project_function_and_sources_without_overwriting(project):
     assert (project / "contextlab.json").read_bytes() == saved
 
 
+def test_create_keeps_unreadable_files_out_of_agent_view_but_in_evaluation(project, capsys):
+    # Sintaxe que nenhuma versão aceita representa um arquivo de Python mais novo.
+    (project / "src/novo.py").write_text("try:\n    pass\nexcept A B:\n    pass\n")
+    assert register() == 0
+    unit = read_project(project)["projects"][0]
+    assert "src/novo.py" not in unit["include"]
+    assert "src/novo.py" in unit["evaluation_include"]
+    output = capsys.readouterr().out
+    assert "não conseguiu ler 1 arquivo(s)" in output and "src/novo.py" in output
+    assert main(["simples", "context", "--condition", "A"]) == 0
+
+
+def test_interactive_pilot_create_asks_for_codex_login_path(project, monkeypatch):
+    questions = []
+
+    def ask(console, label, *, default=None, choices=None):
+        questions.append(label)
+        return default
+
+    monkeypatch.setattr("contextlab.project_cli._ask", ask)
+    monkeypatch.setattr("contextlab.project_cli.sys.stdin.isatty", lambda: True)
+    assert main(["create", "simples", "--target", "src/calculo.py:somar", "--reference", "tests/test_calculo.py",
+                 "--mode", "pilot", "--conditions", "L", "--repetitions", "1", "--model", "modelo-x"]) == 0
+    assert questions == ["Arquivo de login do Codex (criado por codex login)"]
+    assert read_project(project)["agents"][0]["auth_file"] == str(Path("~/.codex/auth.json").expanduser())
+
+
 def test_create_invalid_reference_leaves_no_config(project):
     assert main(["create", "simples", "--target", "src/calculo.py:somar",
                  "--reference", "tests/ausente.py", "--mode", "demo",

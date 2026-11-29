@@ -122,7 +122,10 @@ def sanitize_project(project: dict[str, Any]) -> tuple[dict[str, str], list[dict
                         prepared, transformations = prepare_documentation(
                             text, python=PurePosixPath(relative).suffix.lower() == ".py")
                     except (SyntaxError, ValueError) as exc:
-                        raise ContextError(f"Cannot prepare documentation in {relative}: {type(exc).__name__}") from exc
+                        raise ContextError(
+                            f"Não foi possível ler {relative} ({type(exc).__name__}). Se o arquivo usa sintaxe de uma "
+                            "versão mais nova do Python, retire-o de include ou execute o ContextLab com essa versão."
+                        ) from exc
                     if _TEST_TEXT.search(prepared):
                         reason = "test_content"
                     else:

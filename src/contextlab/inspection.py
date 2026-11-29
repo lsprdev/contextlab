@@ -136,5 +136,41 @@ def print_evaluation(record, evaluation, console):
         console.print("Os critérios automáticos passaram; falta a inspeção humana para aprovar a suíte.")
     if any(case["status"] == "xfail" for case in cases):
         console.print("Casos marcados xfail ficam separados, mesmo quando passam; não contam como casos ativos aprovados.")
+    print_defects(evaluation, console)
     if record.get("reviewed_evaluation"):
         console.print("Exibindo a avaliação da revisão mais recente; a avaliação inicial permanece preservada.")
+
+
+_DEFECT_STATUS = {"detected": "detectado", "survived": "não detectado (todos os casos passaram)",
+                  "non_behavioral_failure": "falha sem relação com o comportamento",
+                  "not_attributed": "falha não atribuída ao defeito",
+                  "pending_attribution": "aguardando atribuição"}
+
+
+def _first_error_line(message):
+    lines = [line.strip() for line in (message or "").splitlines()]
+    return next((line[1:].strip() for line in lines if line.startswith("E ")), lines[0] if lines else "")
+
+
+def print_defects(evaluation, console):
+    """Falhas da suíte em cada versão com defeito, para decidir a atribuição na revisão."""
+    defects = [d for d in evaluation.get("defects") or [] if d.get("run")]
+    if not defects:
+        return
+    console.print("Defeitos controlados", style="bold")
+    for defect in defects:
+        status = defect.get("status")
+        console.print(f"{defect['id']}: {_DEFECT_STATUS.get(status, status or 'sem resultado')}",
+                      markup=False, highlight=False)
+        cases = case_results((defect["run"].get("raw") or {}))
+        failing = [case for case in cases if case["status"] in {"failed", "error"}]
+        if not failing:
+            console.print("  Nenhum caso falhou com o defeito.")
+        for case in failing:
+            row = case["failures"][0]
+            kind = "verificação" if case["status"] == "failed" else "erro"
+            console.print(f"  {case['nodeid'].removeprefix('::')} ({kind}): {_first_error_line(row.get('message'))}",
+                          markup=False, highlight=False)
+    if any(d.get("status") == "pending_attribution" for d in defects):
+        console.print("Atribua cada defeito na revisão com --defect-attribution ID=yes quando alguma falha de "
+                      "verificação decorrer do comportamento alterado, ou ID=no caso contrário.")

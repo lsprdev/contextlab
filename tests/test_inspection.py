@@ -95,3 +95,23 @@ def test_show_uses_latest_review_and_json_is_machine_readable(tmp_path):
     assert "A revisão reprovou as verificações de comportamento" in output
     assert "revisão mais recente" in output
     assert json.loads(render(tmp_path, first, record_extra=extra, raw_json=True)) == latest
+
+
+def test_show_lists_failures_of_each_defect_for_attribution(tmp_path):
+    error = [{"nodeid": "::test_dublê", "when": "call", "outcome": "failed", "expected_failure": False,
+              "assertion_failure": False, "message": "app.py:3: in f\nE   TypeError: argumento inesperado"}]
+    run = {"raw": {"collected": 2, "reports": phases("test_expirado", "failed") + error + [
+        {**row, "when": when, "outcome": "passed"} for row in error for when in ("setup", "teardown")]}}
+    evaluation = {"status": "completed", "approval": "approved",
+                  "original": {"raw": {"collected": 1, "reports": phases("test_expirado")}},
+                  "defects": [{"id": "aceita-expirado", "status": "pending_attribution", "run": run},
+                              {"id": "sobreviveu", "status": "survived",
+                               "run": {"raw": {"collected": 1, "reports": phases("test_expirado")}}},
+                              {"id": "inelegivel", "status": "ineligible"}]}
+    output = render(tmp_path, evaluation)
+    assert "aceita-expirado: aguardando atribuição" in output
+    assert "test_expirado (verificação): assert Decimal('1.00') == Decimal('2.00') [literal]" in output
+    assert "test_dublê (erro): TypeError: argumento inesperado" in output
+    assert "sobreviveu: não detectado" in output and "Nenhum caso falhou com o defeito." in output
+    assert "inelegivel" not in output
+    assert "--defect-attribution ID=yes" in output

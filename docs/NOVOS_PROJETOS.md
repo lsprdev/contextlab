@@ -110,7 +110,7 @@ quantidade >= 10
 quantidade > 10
 ```
 
-O teste `test_desconto_na_fronteira` será o **testemunho**: precisa passar no
+O teste `test_desconto_na_fronteira` será a **testemunha**: precisa passar no
 original e falhar na versão alterada por causa da mudança de comportamento.
 Um erro de sintaxe ou importação introduzido pela alteração não serve como
 detecção de defeito comportamental.
@@ -324,7 +324,7 @@ contextlab validate experiments/backend-pilot.json \
 Confira `runs/backend-validacao-01/validation.json`. A validação precisa confirmar:
 
 - As referências passam no código original e executam a função escolhida.
-- O testemunho passa no original e falha pelo defeito introduzido, se houver.
+- A testemunha passa no original e falha pelo defeito introduzido, se houver.
 - O ambiente consegue importar e executar o código.
 
 Se houver falha de importação, dependência ou configuração, resolva a preparação

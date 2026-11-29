@@ -107,3 +107,48 @@ def test_setup_does_not_rebuild_missing_digest(tmp_path, docker):
     with pytest.raises(ManifestError, match="digest"):
         prepare(tmp_path, image="avaliador@sha256:" + "a" * 64)
     assert not any(call[1] == "build" for call in docker.calls)
+
+
+
+@pytest.fixture
+def images(monkeypatch, docker):
+    """Docker com imagens por nome: inspect consulta o conjunto, build acrescenta a tag."""
+    present = set()
+
+    def run(command, **kwargs):
+        docker.calls.append(command)
+        if command[1] == "version":
+            return subprocess.CompletedProcess(command, 0, "28.4.0", "")
+        if command[1:3] == ["image", "inspect"]:
+            found = command[-1] in present
+            return subprocess.CompletedProcess(command, 0 if found else 1, docker.identifier if found else "",
+                                               "" if found else "No such image")
+        if command[1] == "build":
+            present.add(command[command.index("--tag") + 1])
+            return subprocess.CompletedProcess(command, 0)
+        pytest.fail(f"Operação Docker inesperada: {command}")
+
+    monkeypatch.setattr("contextlab.environment.subprocess.run", run)
+    return present
+
+
+def built(docker):
+    return [call[call.index("--tag") + 1] for call in docker.calls if call[1] == "build"]
+
+
+def test_setup_builds_missing_base_before_project_recipe_that_extends_it(tmp_path, docker, images):
+    (tmp_path / "Dockerfile.contextlab").write_text("# avaliador\nFROM contextlab-evaluator:local\nRUN pip install x\n")
+    result = prepare(tmp_path, image="meu-avaliador:v1", dockerfile="Dockerfile.contextlab")
+    assert built(docker) == [BASE_IMAGE, "meu-avaliador:v1"]
+    assert result["created"] is True
+
+
+def test_setup_keeps_present_base_and_ignores_unrelated_recipes(tmp_path, docker, images):
+    (tmp_path / "Dockerfile.contextlab").write_text("FROM contextlab-evaluator:local\n")
+    images.add(BASE_IMAGE)
+    prepare(tmp_path, image="meu-avaliador:v1", dockerfile="Dockerfile.contextlab")
+    assert built(docker) == ["meu-avaliador:v1"]
+    (tmp_path / "Dockerfile.outro").write_text("FROM python:3.12.11-slim\n")
+    images.discard(BASE_IMAGE)
+    prepare(tmp_path, image="outro:v1", dockerfile="Dockerfile.outro")
+    assert built(docker) == ["meu-avaliador:v1", "outro:v1"]

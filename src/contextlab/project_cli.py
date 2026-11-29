@@ -35,7 +35,9 @@ def _table(console, columns, rows):
 def _ask(console, label, *, default=None, choices=None):
     if not sys.stdin.isatty():
         raise ManifestError(f"Falta configurar: {label}. Use um terminal interativo ou as opções de --help.")
-    return Prompt.ask(label, default=default, choices=choices, console=console)
+    # Listas longas (funções numeradas) já aparecem na tabela; repeti-las no prompt só polui a tela.
+    return Prompt.ask(label, default=default, choices=choices, console=console,
+                      show_choices=not choices or len(choices) <= 6)
 
 
 def _options(parser):
@@ -138,10 +140,24 @@ def create(args, console):
     mode, conditions, repetitions, model = _settings(args, console)
     config = new_config(folder, target, references, mode=mode, conditions=conditions, repetitions=repetitions,
                         model=model, fixture_dir=args.fixture_dir, image=args.image or "contextlab-evaluator:local")
-    if mode == "pilot" and args.auth_file:
-        config["agents"][0]["auth_file"] = args.auth_file
+    auth_file = args.auth_file
+    if mode == "pilot" and not auth_file and sys.stdin.isatty():
+        # Sem login, a primeira geração falharia só no run; o ContextLab guarda o caminho, nunca o conteúdo.
+        auth_file = _ask(console, "Arquivo de login do Codex (criado por codex login)", default="~/.codex/auth.json")
+    if mode == "pilot" and auth_file:
+        config["agents"][0]["auth_file"] = auth_file
     path = save_project(folder, config)
     console.print(f"Projeto cadastrado: {path}", markup=False)
+    project = config["projects"][0]
+    skipped = sorted(set(project["evaluation_include"]) - set(project["include"]) - {r.split("::")[0] for r in references})
+    if skipped:
+        version = ".".join(map(str, sys.version_info[:2]))
+        console.print(f"Aviso: o Python {version} não conseguiu ler {len(skipped)} arquivo(s), que ficaram fora da "
+                      "visão do agente na estratégia A e continuam na avaliação:", markup=False)
+        for name in skipped:
+            console.print(f"  {name}", markup=False)
+        console.print("Isso costuma indicar sintaxe de uma versão mais nova do Python. Para incluí-los, execute o "
+                      "ContextLab com essa versão.", markup=False)
     console.print(f"Próximo passo: contextlab {args.name} plan")
     if mode == "pilot":
         console.print(f"Prepare a imagem do avaliador com: contextlab {args.name} setup")
@@ -296,7 +312,8 @@ def review_attempt(path, args, console):
     report_run(path.parent)
     console.print(f"Revisão registrada: {result['approval']}.")
     if any(d.get("status") == "pending_attribution" for d in result.get("defects", [])):
-        console.print("Confira as falhas dos defeitos antes de registrar --defect-attribution ID=yes|no.")
+        from .inspection import print_defects
+        print_defects(result, console)
 
 
 def main(argv) -> int:

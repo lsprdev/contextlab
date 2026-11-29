@@ -325,11 +325,19 @@ def build_site(destination: Path, repository: str = REPOSITORY, experiment: Path
         if page.count(old) != 1:
             raise ViewerError("Modelo da página inválido para o site")
         page = page.replace(old, new)
+    here = Path(__file__).parent
+    # Página Tutorial: botão na barra e marcação antes dos dados; o script vem junto da marcação.
+    for old, new in (('<button id="nav-docs" aria-current="page">Documentação</button>',
+                      '<button id="nav-docs" aria-current="page">Documentação</button>\n    <button id="nav-tut">Tutorial</button>'),
+                     ('<script type="application/json" id="data">',
+                      (here / "tutorial.html").read_text(encoding="utf-8") + '\n<script type="application/json" id="data">')):
+        if page.count(old) != 1:
+            raise ViewerError("Modelo da página inválido para a página Tutorial")
+        page = page.replace(old, new)
     if experiment is not None:
         # Página Experimento: botão na barra, marcação antes dos dados e script depois do principal.
-        here = Path(__file__).parent
-        for old, new in (('<button id="nav-docs" aria-current="page">Documentação</button>',
-                          '<button id="nav-docs" aria-current="page">Documentação</button>\n    <button id="nav-exp">Experimento</button>'),
+        for old, new in (('<button id="nav-tut">Tutorial</button>',
+                          '<button id="nav-tut">Tutorial</button>\n    <button id="nav-exp">Experimento</button>'),
                          ('<script type="application/json" id="data">',
                           (here / "experimento.html").read_text(encoding="utf-8") + '\n<script type="application/json" id="data">'),
                          ("</body>", "<script>\n" + (here / "experimento.js").read_text(encoding="utf-8")
@@ -337,6 +345,9 @@ def build_site(destination: Path, repository: str = REPOSITORY, experiment: Path
             if page.count(old) != 1:
                 raise ViewerError("Modelo da página inválido para a página Experimento")
             page = page.replace(old, new)
+    # A navegação entre abas vem por último, depois de as abas registrarem o que fazem ao abrir.
+    page = page.replace("</body>", "<script>\n" + (here / "site-nav.js").read_text(encoding="utf-8")
+                        .replace("</script", "<\\/script") + "</script>\n</body>")
     (destination / "index.html").write_text(page, encoding="utf-8")
     if _MERMAID.is_file():
         (destination / "assets" / "mermaid.min.js").write_bytes(_MERMAID.read_bytes())

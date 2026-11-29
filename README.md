@@ -126,6 +126,11 @@ contextlab cambio run --max-runs 1
 
 ## Usar com o seu projeto
 
+O [tutorial do site](https://contextlab.lspr.dev/#tutorial) faz o caminho completo
+num projeto real, o backend do Full Stack FastAPI Template: instalação, cadastro,
+teste de referência, defeitos, imagem do avaliador, execução com o Codex e
+revisão, com as saídas reais de cada comando e o que esta versão ainda não cobre.
+
 Os comandos por nome procuram uma pasta `projects/` na pasta atual ou acima
 dela. Cada projeto fica em `projects/NOME/`, com seu `contextlab.json`:
 
@@ -165,6 +170,7 @@ Todas as opções estão na [referência de comandos](docs/COMANDOS.md).
 
 | Guia | Conteúdo |
 |---|---|
+| [Tutorial](https://contextlab.lspr.dev/#tutorial) | Do zero a L, R e A no backend de uma aplicação web real, com saídas reais. |
 | [Primeiro projeto](docs/PRIMEIRO_PROJETO.md) | Passo a passo com o câmbio. |
 | [OrçaAPI](projects/orcamentos/README.md) | Segundo projeto didático: API com FastAPI e SQLite, dependências locais e teste HTTP. |
 | [Referência de comandos](docs/COMANDOS.md) | Todos os comandos e opções. |
