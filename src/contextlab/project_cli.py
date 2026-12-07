@@ -15,7 +15,7 @@ from rich.table import Table
 
 from .manifest import ManifestError, freeze, plan, safe_file, write_json
 from .projects import (attempts, batch_folder, discover_targets, find_attempt, new_config,
-                       project_folder, read_project, runs_folder, save_project)
+                       in_place, project_folder, read_project, runs_folder, save_project)
 
 
 def _table(console, columns, rows):
@@ -50,7 +50,7 @@ def _options(parser):
 
 
 def create_parser():
-    parser = argparse.ArgumentParser(prog="contextlab create", description="Cadastrar uma aplicação já existente em projects/NOME.")
+    parser = argparse.ArgumentParser(prog="contextlab create", description="Cadastrar uma aplicação já existente: a pasta atual, se tiver o nome NOME, ou projects/NOME.")
     parser.add_argument("name")
     parser.add_argument("--target", help="Arquivo:símbolo, por exemplo src/cambio/conversao.py:converter_para_brl")
     parser.add_argument("--reference", action="append", help="Teste de referência relativo ao projeto (pode repetir)")
@@ -120,7 +120,7 @@ def _settings(args, console, previous=None):
 
 
 def create(args, console):
-    folder = project_folder(args.name)
+    folder = project_folder(args.name, creating=True)
     if (folder / "contextlab.json").exists():
         raise ManifestError(f"Projeto já cadastrado. Use contextlab {args.name} configure; nenhum arquivo foi sobrescrito.")
     targets = discover_targets(folder)
@@ -158,6 +158,9 @@ def create(args, console):
             console.print(f"  {name}", markup=False)
         console.print("Isso costuma indicar sintaxe de uma versão mais nova do Python. Para incluí-los, execute o "
                       "ContextLab com essa versão.", markup=False)
+    if in_place(folder):
+        console.print("O ContextLab grava os lotes em runs/, dentro desta pasta. Se ela usa Git, acrescente "
+                      "runs/ ao .gitignore.", markup=False)
     console.print(f"Próximo passo: contextlab {args.name} plan")
     if mode == "pilot":
         console.print(f"Prepare a imagem do avaliador com: contextlab {args.name} setup")

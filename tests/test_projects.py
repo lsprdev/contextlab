@@ -204,3 +204,50 @@ def test_attempt_rejects_symlinked_results(project, tmp_path):
     (batch / "results").symlink_to(tmp_path, target_is_directory=True)
     with pytest.raises(ManifestError, match="simbólico"):
         find_attempt(project, "lote/01")
+
+
+@pytest.fixture
+def own_project(tmp_path, monkeypatch):
+    """Projeto do usuário fora de projects/, cadastrado na própria pasta."""
+    folder = tmp_path / "meu-app"
+    for name in ("src", "tests", "tutorial"):
+        (folder / name).mkdir(parents=True)
+    (folder / "src/calculo.py").write_text("def somar(a, b):\n    return a + b\n")
+    source = "from calculo import somar\n\ndef test_soma():\n    assert somar(2, 3) == 5\n"
+    (folder / "tests/test_calculo.py").write_text(source)
+    (folder / "tutorial/meu-app__somar.py").write_text(source)
+    monkeypatch.chdir(folder)
+    return folder
+
+
+def register_own(name="meu-app"):
+    return main(["create", name, "--target", "src/calculo.py:somar",
+                 "--reference", "tests/test_calculo.py", "--mode", "demo",
+                 "--conditions", "L", "--repetitions", "1"])
+
+
+def test_create_in_current_folder_and_run_from_subfolder(own_project, monkeypatch, capsys):
+    assert register_own() == 0
+    assert "runs/ ao .gitignore" in capsys.readouterr().out
+    config = read_project(own_project)
+    assert config["projects"][0]["id"] == "meu-app"
+    monkeypatch.chdir(own_project / "src")
+    assert project_folder("meu-app") == own_project
+    assert main(["meu-app", "run", "--trusted-local"]) == 0
+    # Os lotes ficam em runs/ e não entram na cópia avaliada nem no hash das fontes:
+    # um segundo lote congela e executa normalmente.
+    assert main(["meu-app", "run", "--trusted-local"]) == 0
+    assert len(attempts(own_project)) == 2
+    assert not any(p.startswith("runs/") for p in config["projects"][0]["evaluation_include"])
+
+
+def test_create_in_current_folder_requires_its_name(own_project, capsys):
+    assert register_own("outro") == 2
+    assert "contextlab create meu-app" in " ".join("".join(capsys.readouterr()).split())
+    assert not (own_project / "contextlab.json").exists()
+
+
+def test_projects_folder_still_has_priority_over_current_folder(project, monkeypatch):
+    # Dentro de projects/simples, o nome da pasta coincide e o formato antigo continua valendo.
+    monkeypatch.chdir(project)
+    assert project_folder("simples", creating=True) == project

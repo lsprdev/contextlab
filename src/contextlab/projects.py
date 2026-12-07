@@ -20,20 +20,40 @@ _EXCLUDED = {"tests", "test", "reference", "tutorial", "runs", "__pycache__",
              ".venv", "venv", ".git", "build", "dist", "node_modules"}
 
 
-def project_folder(name: str, cwd: Path | None = None) -> Path:
+def project_folder(name: str, cwd: Path | None = None, *, creating: bool = False) -> Path:
+    """Localiza o projeto NOME em um de dois formatos.
+
+    No próprio projeto: uma pasta chamada NOME com seu contextlab.json, procurada
+    na pasta atual e acima dela. Em projects/NOME/: o formato dos projetos
+    didáticos. Em create, a pasta atual vira o projeto quando tem o mesmo nome e
+    não existe projects/NOME/.
+    """
     if not re.fullmatch(r"[a-z][a-z0-9_-]*", name) or name in RESERVED:
         raise ManifestError("Use um nome como cambio ou meu-projeto, diferente dos comandos do ContextLab.")
     start = (cwd or Path.cwd()).resolve()
     for parent in (start, *start.parents):
-        projects = parent / "projects"
-        if projects.is_dir():
-            folder = projects / name
-            if projects.is_symlink() or folder.is_symlink():
-                raise ManifestError("A pasta de projetos não pode ser um link simbólico.")
-            if not folder.is_dir():
-                raise ManifestError(f"Coloque primeiro o código da aplicação em {folder}.")
+        if parent.name == name and (parent / "contextlab.json").is_file():
+            return parent
+    projects = next((parent / "projects" for parent in (start, *start.parents)
+                     if (parent / "projects").is_dir()), None)
+    if projects is not None:
+        folder = projects / name
+        if projects.is_symlink() or folder.is_symlink():
+            raise ManifestError("A pasta de projetos não pode ser um link simbólico.")
+        if folder.is_dir():
             return folder
-    raise ManifestError("Execute na raiz do repositório que contém projects/ ou em uma de suas subpastas.")
+    if creating and start.name == name:
+        return start
+    if creating:
+        raise ManifestError(f"Para cadastrar a pasta atual, use o nome dela: contextlab create {start.name}. "
+                            f"Se preferir uma cópia, coloque o código em projects/{name}/.")
+    raise ManifestError(f"Projeto {name} não encontrado. Rode o comando dentro da pasta {name}/ (ou de uma "
+                        f"subpasta) depois de contextlab create {name}, ou use projects/{name}/.")
+
+
+def in_place(folder: Path) -> bool:
+    """O projeto foi cadastrado na própria pasta, e não em projects/NOME/."""
+    return folder.parent.name != "projects"
 
 
 def read_project(folder: Path) -> dict:

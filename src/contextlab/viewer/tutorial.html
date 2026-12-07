@@ -124,7 +124,10 @@ mantêm o acesso por manifesto.</pre></div>
 
 <section id="tut-projeto" data-title="Trazer o projeto">
   <h2><span class="num">2</span>Trazer o seu projeto</h2>
-  <p>Cada projeto fica numa pasta própria, <code>projects/meu-projeto/</code>. Coloque ali uma <strong>cópia</strong> do projeto: o ContextLab escreve configuração e resultados nessa pasta, e o original não é tocado.</p>
+  <p>Há dois jeitos. O mais direto é usar o <strong>próprio projeto</strong>: entre na pasta dele e rode <code>contextlab create</code> com o nome da pasta. A configuração (<code>contextlab.json</code>) e os lotes (<code>runs/</code>) ficam ali; acrescente <code>runs/</code> ao <code>.gitignore</code>.</p>
+  <div class="term" data-title="terminal · ~/caminho/do/meu-projeto"><pre>$ cd ~/caminho/do/meu-projeto
+$ contextlab create meu-projeto</pre></div>
+  <p>O outro é trabalhar numa <strong>cópia</strong>, em <code>projects/meu-projeto/</code> dentro da pasta <code>contextlab</code>, como no exemplo abaixo. Assim o original não recebe nenhum arquivo.</p>
   <div class="term" data-title="terminal · ~/contextlab"><pre># Projeto num repositório Git:
 $ git clone https://github.com/voce/seu-projeto.git projects/meu-projeto
 # Ou projeto que já está na sua máquina:

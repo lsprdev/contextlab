@@ -30,8 +30,9 @@ source .venv/bin/activate
 ```
 
 `contextlab` e `python -m contextlab` iniciam a mesma ferramenta. Os comandos
-por nome funcionam na raiz do repositório e em suas subpastas: procuram
-`projects/` na pasta atual e nas pastas acima. Os caminhos nos comandos por
+por nome funcionam dentro da pasta do projeto (uma pasta chamada NOME com
+`contextlab.json`) e em suas subpastas, ou procuram `projects/NOME/` na pasta
+atual e nas pastas acima. Os caminhos nos comandos por
 manifesto são relativos ao diretório atual, salvo quando absolutos.
 
 ## Entender a sintaxe
@@ -114,7 +115,9 @@ futuros; não altera os locks ou resultados anteriores.
 contextlab create NOME
 ```
 
-A pasta `projects/NOME/` e o código Python precisam existir. Use nomes como
+Rode o comando dentro da pasta do projeto, com o nome dela, ou coloque uma
+cópia do código em `projects/NOME/`. No primeiro caso, os lotes ficam em
+`runs/` dentro do projeto; acrescente `runs/` ao `.gitignore`. Use nomes como
 `cambio` ou `meu-projeto`, começando por letra minúscula e sem espaços; nomes de
 comandos são reservados. O cadastro encontra funções sem executá-las e pergunta
 qual selecionar, quais referências usar, modo, estratégias e repetições.

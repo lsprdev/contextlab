@@ -132,14 +132,19 @@ teste de referência, defeitos, imagem do avaliador, execução com o Codex e re
 além do que esta versão ainda não cobre. Cada passo traz um exemplo real, com as
 saídas dos comandos, no backend do Full Stack FastAPI Template.
 
-Os comandos por nome procuram uma pasta `projects/` na pasta atual ou acima
-dela. Cada projeto fica em `projects/NOME/`, com seu `contextlab.json`:
+O jeito mais direto é cadastrar o projeto na própria pasta, usando o nome
+dela. O `contextlab.json` e os lotes (`runs/`) ficam ali; acrescente `runs/`
+ao `.gitignore`:
 
 ```bash
-mkdir -p projects && cp -r /caminho/do/meu-projeto projects/meu-projeto
+cd ~/caminho/do/meu-projeto
 contextlab create meu-projeto
 contextlab meu-projeto plan
 ```
+
+Os comandos seguintes funcionam nessa pasta e em suas subpastas. O formato
+`projects/NOME/`, usado pelos projetos didáticos, continua valendo: uma pasta
+`projects/` na pasta atual ou acima dela, com uma cópia do projeto.
 
 `create` encontra as funções do código, sem executá-lo, e grava a configuração
 inicial. Projetos com dependências próprias precisam de um Dockerfile, que o
@@ -154,7 +159,7 @@ protocolo, use a interface por manifesto: `plan`, `doctor`, `prepare`,
 
 | Comando | O que faz |
 |---|---|
-| `contextlab create NOME` | Cadastra uma aplicação Python existente em `projects/NOME/`. |
+| `contextlab create NOME` | Cadastra uma aplicação Python existente: a pasta atual, se tiver o nome NOME, ou `projects/NOME/`. |
 | `contextlab NOME configure` | Ajusta modo, estratégias, repetições, modelo e imagem. |
 | `contextlab NOME setup` | Confere o Docker e prepara ou reutiliza a imagem do avaliador. |
 | `contextlab NOME plan` | Mostra as tentativas planejadas, sem chamar o agente. |
