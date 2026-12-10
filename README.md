@@ -132,17 +132,21 @@ teste de referência, defeitos, imagem do avaliador, execução com o Codex e re
 além do que esta versão ainda não cobre. Cada passo traz um exemplo real, com as
 saídas dos comandos, no backend do Full Stack FastAPI Template.
 
-O jeito mais direto é cadastrar o projeto na própria pasta, usando o nome
-dela. O `contextlab.json` e os lotes (`runs/`) ficam ali; acrescente `runs/`
-ao `.gitignore`:
+O jeito mais direto é cadastrar o projeto na própria pasta. O
+`contextlab.json` e os lotes (`runs/`) ficam ali; acrescente `runs/` ao
+`.gitignore`:
 
 ```bash
 cd ~/caminho/do/meu-projeto
-contextlab create meu-projeto
+contextlab create meu-projeto                  # ou: --root backend, se o Python estiver numa subpasta
 contextlab meu-projeto plan
 ```
 
-Os comandos seguintes funcionam nessa pasta e em suas subpastas. O formato
+O `create` abre uma lista com filtro: digite parte do caminho ou do nome,
+marque uma ou mais funções com Espaço e confirme com Enter. Para cada função,
+pergunta o teste de referência. `--root` indica a pasta de onde partem os
+imports (por exemplo, `backend/` num repositório com `frontend/`). Os comandos
+seguintes funcionam nessa pasta e em suas subpastas. O formato
 `projects/NOME/`, usado pelos projetos didáticos, continua valendo: uma pasta
 `projects/` na pasta atual ou acima dela, com uma cópia do projeto.
 
@@ -159,7 +163,7 @@ protocolo, use a interface por manifesto: `plan`, `doctor`, `prepare`,
 
 | Comando | O que faz |
 |---|---|
-| `contextlab create NOME` | Cadastra uma aplicação Python existente: a pasta atual, se tiver o nome NOME, ou `projects/NOME/`. |
+| `contextlab create NOME` | Cadastra uma aplicação Python existente, na pasta atual ou em `projects/NOME/`, e escolhe uma ou mais funções. |
 | `contextlab NOME configure` | Ajusta modo, estratégias, repetições, modelo e imagem. |
 | `contextlab NOME setup` | Confere o Docker e prepara ou reutiliza a imagem do avaliador. |
 | `contextlab NOME plan` | Mostra as tentativas planejadas, sem chamar o agente. |

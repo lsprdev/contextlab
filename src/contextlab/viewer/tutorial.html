@@ -124,9 +124,11 @@ mantêm o acesso por manifesto.</pre></div>
 
 <section id="tut-projeto" data-title="Trazer o projeto">
   <h2><span class="num">2</span>Trazer o seu projeto</h2>
-  <p>Há dois jeitos. O mais direto é usar o <strong>próprio projeto</strong>: entre na pasta dele e rode <code>contextlab create</code> com o nome da pasta. A configuração (<code>contextlab.json</code>) e os lotes (<code>runs/</code>) ficam ali; acrescente <code>runs/</code> ao <code>.gitignore</code>.</p>
+  <p>Há dois jeitos. O mais direto é usar o <strong>próprio projeto</strong>: entre na pasta dele e rode <code>contextlab create</code> com um nome para o projeto. Se o Python estiver numa subpasta (como <code>backend/</code>), acrescente <code>--root backend</code>. A configuração (<code>contextlab.json</code>) e os lotes (<code>runs/</code>) ficam ali; acrescente <code>runs/</code> ao <code>.gitignore</code>.</p>
   <div class="term" data-title="terminal · ~/caminho/do/meu-projeto"><pre>$ cd ~/caminho/do/meu-projeto
-$ contextlab create meu-projeto</pre></div>
+$ contextlab create meu-projeto
+# Python numa subpasta:
+$ contextlab create meu-projeto --root backend</pre></div>
   <p>O outro é trabalhar numa <strong>cópia</strong>, em <code>projects/meu-projeto/</code> dentro da pasta <code>contextlab</code>, como no exemplo abaixo. Assim o original não recebe nenhum arquivo.</p>
   <div class="term" data-title="terminal · ~/contextlab"><pre># Projeto num repositório Git:
 $ git clone https://github.com/voce/seu-projeto.git projects/meu-projeto
@@ -248,9 +250,9 @@ def test_texto_que_nao_e_token_e_recusado():
   <table class="doc">
     <thead><tr><th>Pergunta</th><th>O que responder</th></tr></thead>
     <tbody>
-      <tr><td>Função a testar</td><td>O número da função na tabela.</td></tr>
-      <tr><td>Caminho do teste de referência</td><td>O arquivo do passo 4, relativo à pasta do projeto.</td></tr>
-      <tr><td>Modo</td><td><code>pilot</code>, que chama o Codex. (<code>demo</code> usa testes já escritos e serve só para conhecer a ferramenta.)</td></tr>
+      <tr><td>Funções a testar</td><td>Uma lista com filtro: digite parte do caminho ou do nome, marque uma ou mais com Espaço e confirme com Enter.</td></tr>
+      <tr><td>Teste de referência</td><td>Para cada função marcada, o arquivo do passo 4, relativo à pasta do projeto (ou a <code>--root</code>).</td></tr>
+      <tr><td>Modo</td><td><code>pilot</code>, que chama o Codex. Num projeto seu, sem testes já escritos em <code>tutorial/</code>, o ContextLab escolhe <code>pilot</code> sem perguntar. (<code>demo</code> usa testes já escritos e serve só para conhecer a ferramenta.)</td></tr>
       <tr><td>Estratégias</td><td><code>L,R,A</code> para comparar as três.</td></tr>
       <tr><td>Repetições</td><td>Quantas vezes cada estratégia roda. Comece com 1; para comparar de verdade, use mais.</td></tr>
       <tr><td>Identificador do modelo</td><td>O modelo do Codex a usar.</td></tr>

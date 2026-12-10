@@ -14,8 +14,8 @@ from rich.syntax import Syntax
 from rich.table import Table
 
 from .manifest import ManifestError, freeze, plan, safe_file, write_json
-from .projects import (attempts, batch_folder, discover_targets, find_attempt, new_config,
-                       in_place, project_folder, read_project, runs_folder, save_project)
+from .projects import (attempts, batch_folder, code_root, discover_targets, find_attempt, new_config,
+                       in_place, project_folder, read_project, runs_folder, save_project, unique_ids)
 
 
 def _table(console, columns, rows):
@@ -50,10 +50,11 @@ def _options(parser):
 
 
 def create_parser():
-    parser = argparse.ArgumentParser(prog="contextlab create", description="Cadastrar uma aplicação já existente: a pasta atual, se tiver o nome NOME, ou projects/NOME.")
+    parser = argparse.ArgumentParser(prog="contextlab create", description="Cadastrar uma aplicação já existente: na pasta atual ou em projects/NOME.")
     parser.add_argument("name")
-    parser.add_argument("--target", help="Arquivo:símbolo, por exemplo src/cambio/conversao.py:converter_para_brl")
-    parser.add_argument("--reference", action="append", help="Teste de referência relativo ao projeto (pode repetir)")
+    parser.add_argument("--root", default=".", help="Subpasta de onde partem os imports do código, por exemplo backend")
+    parser.add_argument("--target", action="append", help="Arquivo:símbolo, por exemplo src/cambio/conversao.py:converter_para_brl (pode repetir)")
+    parser.add_argument("--reference", action="append", help="Teste de referência relativo a --root (pode repetir; vale para todas as funções escolhidas)")
     parser.add_argument("--fixture-dir", default="tutorial", help="Pasta de entregas autorais do modo demo")
     _options(parser)
     return parser
@@ -95,13 +96,28 @@ def project_parser(name):
     return parser
 
 
-def _settings(args, console, previous=None):
+def _name(folder):
+    """Nome usado nos comandos: o id cadastrado, que pode diferir do nome da pasta."""
+    from .projects import _registered_id
+    return _registered_id(folder) or folder.name
+
+
+def _settings(args, console, previous=None, *, fixtures=None):
+    """fixtures: em create, os arquivos que o modo demo exigiria; sem eles, demo não é oferecido."""
     old = previous or {}
     editing = previous is not None and any(getattr(args, key) is not None for key in
         ("mode", "conditions", "repetitions", "model", "auth_file", "image"))
-    mode = args.mode or (old["phase"] if editing else _ask(
-        console, "Modo: demo usa testes escritos; pilot chama o Codex",
-        default=old.get("phase", "demo"), choices=["demo", "pilot"]))
+    if args.mode or editing:
+        mode = args.mode or old["phase"]
+    elif fixtures is not None and not all(path.is_file() for path in fixtures):
+        # Demo só reproduz testes já escritos (os projetos didáticos têm os seus); num projeto
+        # novo eles não existem, e a pergunta levaria a um erro depois das demais.
+        mode = "pilot"
+        console.print("Modo pilot: o Codex vai gerar os testes. (O modo demo exige testes já escritos em "
+                      f"{fixtures[0].parent.name}/, como nos projetos didáticos.)", markup=False)
+    else:
+        mode = _ask(console, "Modo: demo usa testes escritos; pilot chama o Codex",
+                    default=old.get("phase", "demo"), choices=["demo", "pilot"])
     conditions = args.conditions
     if conditions is None:
         if editing:
@@ -119,27 +135,84 @@ def _settings(args, console, previous=None):
     return mode, conditions, repetitions, model
 
 
+def _choose_targets(console, targets):
+    """Seleção interativa com filtro; sem terminal compatível, resposta em texto."""
+    from .picker import Cancelled, parse_answer, pick
+    keys = [f"{t['path']}:{t['symbol']}" for t in targets]
+    if not sys.stdin.isatty():
+        raise ManifestError("Falta escolher a função. Use um terminal interativo ou --target arquivo:símbolo.")
+    try:
+        import termios  # noqa: F401  (indisponível no Windows)
+        width = max(len(t["path"]) for t in targets)
+        labels = [f"{t['path']:<{width}}  {t['symbol']}" for t in targets]
+        try:
+            chosen = pick(labels, f"{len(targets)} funções encontradas. Escolha uma ou mais para testar:")
+        except Cancelled:
+            raise ManifestError("Cadastro cancelado; nenhum arquivo foi gravado.") from None
+    except ImportError:
+        _table(console, ["Opção", "Arquivo", "Função"], [(i, t["path"], t["symbol"]) for i, t in enumerate(targets, 1)])
+        while True:
+            answer = _ask(console, "Funções a testar (números, 3-5, nome ou arquivo:função; separe por vírgula)")
+            try:
+                chosen = parse_answer(answer, keys, keys)
+                break
+            except ValueError as error:
+                console.print(str(error), markup=False)
+    for index in chosen:
+        console.print(f"  ✓ {keys[index]}", markup=False)
+    return [targets[i] for i in chosen]
+
+
 def create(args, console):
     folder = project_folder(args.name, creating=True)
     if (folder / "contextlab.json").exists():
         raise ManifestError(f"Projeto já cadastrado. Use contextlab {args.name} configure; nenhum arquivo foi sobrescrito.")
-    targets = discover_targets(folder)
+    root = Path(args.root)
+    if root.is_absolute() or ".." in root.parts:
+        raise ManifestError("--root deve ser uma subpasta do projeto, por exemplo backend.")
+    code = folder / root
+    if code.is_symlink() or not code.is_dir():
+        raise ManifestError(f"Pasta não encontrada: {code}")
+    targets = discover_targets(code)
     if not targets:
-        raise ManifestError("Nenhuma função Python elegível encontrada no projeto.")
+        raise ManifestError(f"Nenhuma função Python elegível encontrada em {code}.")
     if args.target:
-        target = next((t for t in targets if f"{t['path']}:{t['symbol']}" == args.target), None)
-        if target is None:
-            raise ManifestError("Função não encontrada. Use caminho relativo:símbolo ou execute create interativamente.")
+        chosen = []
+        for wanted in args.target:
+            target = next((t for t in targets if f"{t['path']}:{t['symbol']}" == wanted), None)
+            if target is None:
+                raise ManifestError(f"Função não encontrada: {wanted}. Use caminho relativo a --root:símbolo "
+                                    "ou execute create interativamente.")
+            chosen.append(target)
     else:
-        _table(console, ["Opção", "Arquivo", "Função"], [(i, t["path"], t["symbol"]) for i, t in enumerate(targets, 1)])
-        selection = int(_ask(console, "Função a testar", choices=[str(i) for i in range(1, len(targets) + 1)]))
-        target = targets[selection - 1]
-    references = args.reference
-    if not references:
-        references = [_ask(console, "Caminho do teste de referência (ex.: tests/test_conversao.py)")]
-    mode, conditions, repetitions, model = _settings(args, console)
-    config = new_config(folder, target, references, mode=mode, conditions=conditions, repetitions=repetitions,
-                        model=model, fixture_dir=args.fixture_dir, image=args.image or "contextlab-evaluator:local")
+        chosen = _choose_targets(console, targets)
+    chosen = unique_ids(chosen)
+    references = {}
+    previous = None
+    for target in chosen:
+        if args.reference:
+            references[target["id"]] = args.reference
+            continue
+        label = (f"Teste de referência de {target['symbol']} (relativo a {root.as_posix()}; "
+                 "ex.: tests/test_conversao.py)" if root != Path(".") else
+                 f"Teste de referência de {target['symbol']} (ex.: tests/test_conversao.py)")
+        while True:
+            answer = (_ask(console, label, default=previous) or "").strip()
+            file = answer.split("::")[0]
+            if not answer:
+                console.print("Informe o arquivo do teste de referência: ele confirma que a função está "
+                              "correta antes de gerar.", markup=False)
+            elif not (code / file).is_file() or ".." in Path(file).parts or Path(file).is_absolute():
+                console.print(f"Arquivo não encontrado em {code}: {file}", markup=False)
+            else:
+                break
+        previous = answer
+        references[target["id"]] = [answer]
+    fixtures = [folder / args.fixture_dir / f"{args.name}__{target['id']}.py" for target in chosen]
+    mode, conditions, repetitions, model = _settings(args, console, fixtures=fixtures)
+    config = new_config(folder, chosen, references, mode=mode, conditions=conditions, repetitions=repetitions,
+                        model=model, fixture_dir=args.fixture_dir, image=args.image or "contextlab-evaluator:local",
+                        project_id=args.name, root=root.as_posix())
     auth_file = args.auth_file
     if mode == "pilot" and not auth_file and sys.stdin.isatty():
         # Sem login, a primeira geração falharia só no run; o ContextLab guarda o caminho, nunca o conteúdo.
@@ -149,7 +222,8 @@ def create(args, console):
     path = save_project(folder, config)
     console.print(f"Projeto cadastrado: {path}", markup=False)
     project = config["projects"][0]
-    skipped = sorted(set(project["evaluation_include"]) - set(project["include"]) - {r.split("::")[0] for r in references})
+    skipped = sorted(set(project["evaluation_include"]) - set(project["include"])
+                     - {r.split("::")[0] for t in project["targets"] for r in t["reference_tests"]})
     if skipped:
         version = ".".join(map(str, sys.version_info[:2]))
         console.print(f"Aviso: o Python {version} não conseguiu ler {len(skipped)} arquivo(s), que ficaram fora da "
@@ -180,7 +254,7 @@ def configure(folder, args, console):
             config["agents"][0]["auth_file"] = auth
     elif previous_agent["kind"] != "fixture":
         for target in config["projects"][0]["targets"]:
-            safe_file(folder, f"tutorial/{folder.name}__{target['id']}.py")
+            safe_file(folder, f"tutorial/{config['projects'][0]['id']}__{target['id']}.py")
         config["agents"] = [{"id": "fixture", "kind": "fixture", "fixture_dir": "tutorial"}]
     config["evaluation"]["backend"] = "local" if mode == "demo" else "docker"
     if args.image:
@@ -188,7 +262,7 @@ def configure(folder, args, console):
     save_project(folder, config, replace=True)
     console.print("Configuração atualizada. Os lotes anteriores conservam suas configurações e resultados.")
     if mode == "pilot":
-        console.print(f"Próximo passo: contextlab {folder.name} setup")
+        console.print(f"Próximo passo: contextlab {_name(folder)} setup")
 
 
 def _state(row):
@@ -211,7 +285,7 @@ def list_runs(folder, args, console):
         _table(console, ["ID", "Função", "Modo", "Estratégia/rep.", "Situação"],
                [(r["attempt_id"], r["target"], r["phase"], f"{r['condition']}/{r['repetition']}",
                  _state(r)) for r in rows])
-        console.print("Detalhes dos testes: contextlab " + folder.name + " show ID")
+        console.print("Detalhes dos testes: contextlab " + _name(folder) + " show ID")
     for batch in sorted(runs_folder(folder).glob("*/batch.json")):
         if not (batch.parent / "results/run.json").exists():
             info = json.loads(batch.read_text())
@@ -250,7 +324,12 @@ def run_project(folder, args, console):
         try:
             validation = validate_projects(config, batch / "validation", args.trusted_local)
             if not all(item.get("valid") for item in validation["targets"].values()):
-                raise ManifestError(f"Referências ou defeitos não passaram. Confira {batch / 'validation'}.")
+                from .projects import missing_files_hint
+                missing = missing_files_hint(batch / "validation", config)
+                hint = ("\nO código tentou abrir arquivo(s) que não foram copiados para a avaliação: "
+                        + ", ".join(missing) + ". Acrescente-os (ou um padrão, como pasta/*.ttf) a "
+                        "evaluation_include no contextlab.json e rode de novo.") if missing else ""
+                raise ManifestError(f"Referências ou defeitos não passaram. Confira {batch / 'validation'}.{hint}")
             freeze(config, batch / "protocol.lock.json")
             result = execute(batch / "protocol.lock.json", batch / "results",
                              trusted_local=args.trusted_local, max_runs=args.max_runs)
@@ -259,7 +338,7 @@ def run_project(folder, args, console):
             raise
     report_run(batch / "results")
     write_json(batch / "batch.json", {"status": "execução encerrada", **result})
-    console.print(f"Tentativas processadas: {result['processed_now']}. Para consultar: contextlab {folder.name} runs")
+    console.print(f"Tentativas processadas: {result['processed_now']}. Para consultar: contextlab {_name(folder)} runs")
     console.print("Passar nos testes ainda exige revisão antes da aprovação.")
 
 
@@ -332,11 +411,11 @@ def main(argv) -> int:
         elif args.command == "setup":
             from .environment import setup_image
             config = read_project(folder)
-            setup_image(folder, config, console, args.dockerfile)
+            setup_image(folder, config, console, args.dockerfile, context=code_root(folder, config))
             if config["evaluation"]["backend"] == "local":
                 console.print("O projeto continua em demo local. Para usar Codex e Docker, configure o modo pilot.")
             else:
-                console.print(f"Próximo passo: contextlab {folder.name} plan; depois contextlab {folder.name} run")
+                console.print(f"Próximo passo: contextlab {_name(folder)} plan; depois contextlab {_name(folder)} run")
         elif args.command == "runs":
             list_runs(folder, args, console)
         elif args.command == "serve":
@@ -348,7 +427,7 @@ def main(argv) -> int:
                 # Sem --prices, usa as tarifas mantidas ao lado da configuração do projeto, se existirem.
                 default = folder / "precos.json"
                 prices = load_prices(args.prices or (default if default.is_file() else None))
-                title = read_project(folder)["projects"][0].get("name") or folder.name
+                title = read_project(folder)["projects"][0].get("name") or _name(folder)
                 serve_command(lambda: collect(project_runs(folder, args.batch), title, prices), args,
                               announce=lambda text: console.print(text, markup=False, highlight=False, soft_wrap=True))
             except KeyboardInterrupt:
@@ -368,7 +447,7 @@ def main(argv) -> int:
                 if args.json:
                     console.print_json(json.dumps(rows, ensure_ascii=False))
                 else:
-                    console.print(f"{folder.name}: modo {config['phase']}, {len(rows)} tentativa(s). Nenhuma geração iniciada.")
+                    console.print(f"{_name(folder)}: modo {config['phase']}, {len(rows)} tentativa(s). Nenhuma geração iniciada.")
                     _table(console, ["Ordem", "Função", "Agente", "Estratégia", "Repetição"],
                            [(r["order"], r["target"], r["agent"], r["condition"], r["repetition"]) for r in rows])
             elif args.command == "context":

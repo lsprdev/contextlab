@@ -31,7 +31,8 @@ def _image_id(docker: str, name: str) -> str | None:
     return identifier
 
 
-def setup_image(folder: Path, config: dict, console, dockerfile: str | None = None) -> dict:
+def setup_image(folder: Path, config: dict, console, dockerfile: str | None = None,
+                context: Path | None = None) -> dict:
     """Reuse an existing image, or build the configured tag without touching runs."""
     name = config["evaluation"].get("image")
     if not isinstance(name, str) or not name or name.startswith("-") or any(c.isspace() for c in name):
@@ -51,7 +52,8 @@ def setup_image(folder: Path, config: dict, console, dockerfile: str | None = No
         raise ManifestError("A imagem identificada por digest não está disponível. Restaure essa imagem; setup constrói apenas tags novas.")
     if dockerfile:
         recipe = safe_file(folder, dockerfile)
-        context = folder
+        # Com --root, o contexto do build é a pasta do código, como no Dockerfile do próprio projeto.
+        context = context or folder
         # A receita do projeto costuma partir da imagem base; numa máquina nova ela ainda não existe
         # e o Docker tentaria baixá-la de um registro público, onde ela não está.
         if (name != BASE_IMAGE and re.search(rf"^\s*FROM\s+{re.escape(BASE_IMAGE)}\b", recipe.read_text(errors="replace"),

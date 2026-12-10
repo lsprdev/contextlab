@@ -370,7 +370,7 @@
     F -. "interrompeu?" .-> F2["run --resume LOTE"] --> G</pre>
 
   <div class="cmd"><div class="cmd-head"><code>contextlab create NOME</code><span>cadastra um projeto</span></div>
-    <p>Procura funções no código da pasta atual (quando ela se chama NOME) ou de <code>projects/NOME/</code>, deixa você escolher o primeiro alvo e grava o <code>contextlab.json</code>. Não executa o projeto e não sobrescreve um cadastro existente.</p>
+    <p>Procura funções no código da pasta atual (ou da subpasta indicada em <code>--root</code>) ou de <code>projects/NOME/</code>, abre uma lista com filtro para você marcar uma ou mais funções e grava o <code>contextlab.json</code>. Não executa o projeto e não sobrescreve um cadastro existente.</p>
     <table class="doc opts"><tbody>
       <tr><td><code>--target ARQUIVO:SIMBOLO</code></td><td>Escolhe o alvo sem perguntar.</td></tr>
       <tr><td><code>--reference TESTE</code></td><td>Teste de referência do alvo. Pode repetir.</td></tr>

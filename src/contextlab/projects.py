@@ -20,19 +20,30 @@ _EXCLUDED = {"tests", "test", "reference", "tutorial", "runs", "__pycache__",
              ".venv", "venv", ".git", "build", "dist", "node_modules"}
 
 
-def project_folder(name: str, cwd: Path | None = None, *, creating: bool = False) -> Path:
-    """Localiza o projeto NOME em um de dois formatos.
+def _registered_id(folder: Path) -> str | None:
+    """Nome do projeto cadastrado em folder/contextlab.json, sem validar o resto."""
+    path = folder / "contextlab.json"
+    if not path.is_file() or path.is_symlink():
+        return None
+    try:
+        projects = json.loads(path.read_text(encoding="utf-8")).get("projects") or []
+        return projects[0].get("id") if len(projects) == 1 else None
+    except (OSError, ValueError, AttributeError):
+        return None
 
-    No próprio projeto: uma pasta chamada NOME com seu contextlab.json, procurada
-    na pasta atual e acima dela. Em projects/NOME/: o formato dos projetos
-    didáticos. Em create, a pasta atual vira o projeto quando tem o mesmo nome e
-    não existe projects/NOME/.
+
+def project_folder(name: str, cwd: Path | None = None, *, creating: bool = False) -> Path:
+    """Localiza a pasta do cadastro do projeto NOME.
+
+    No próprio projeto: a pasta atual, ou uma acima dela, com um contextlab.json
+    cujo projeto se chama NOME. Em projects/NOME/: o formato dos projetos
+    didáticos. Em create, sem projects/NOME/, a pasta atual recebe o cadastro.
     """
     if not re.fullmatch(r"[a-z][a-z0-9_-]*", name) or name in RESERVED:
         raise ManifestError("Use um nome como cambio ou meu-projeto, diferente dos comandos do ContextLab.")
     start = (cwd or Path.cwd()).resolve()
     for parent in (start, *start.parents):
-        if parent.name == name and (parent / "contextlab.json").is_file():
+        if _registered_id(parent) == name:
             return parent
     projects = next((parent / "projects" for parent in (start, *start.parents)
                      if (parent / "projects").is_dir()), None)
@@ -42,13 +53,16 @@ def project_folder(name: str, cwd: Path | None = None, *, creating: bool = False
             raise ManifestError("A pasta de projetos não pode ser um link simbólico.")
         if folder.is_dir():
             return folder
-    if creating and start.name == name:
-        return start
+        if creating and start == projects.parent:
+            raise ManifestError(f"Coloque primeiro o código da aplicação em {folder}, ou rode o comando "
+                                "dentro da pasta do seu projeto.")
     if creating:
-        raise ManifestError(f"Para cadastrar a pasta atual, use o nome dela: contextlab create {start.name}. "
-                            f"Se preferir uma cópia, coloque o código em projects/{name}/.")
-    raise ManifestError(f"Projeto {name} não encontrado. Rode o comando dentro da pasta {name}/ (ou de uma "
-                        f"subpasta) depois de contextlab create {name}, ou use projects/{name}/.")
+        if (start / "contextlab.json").exists():
+            raise ManifestError(f"Esta pasta já tem um cadastro ({_registered_id(start) or 'inválido'}); "
+                                "nenhum arquivo foi sobrescrito.")
+        return start
+    raise ManifestError(f"Projeto {name} não encontrado. Rode o comando dentro da pasta onde fez "
+                        f"contextlab create {name} (ou de uma subpasta), ou use projects/{name}/.")
 
 
 def in_place(folder: Path) -> bool:
@@ -56,14 +70,24 @@ def in_place(folder: Path) -> bool:
     return folder.parent.name != "projects"
 
 
-def read_project(folder: Path) -> dict:
-    path = safe_file(folder, "contextlab.json")
-    config = load_config(path)
+def code_root(folder: Path, config: dict) -> Path:
+    """Pasta de onde partem os imports: a do cadastro ou uma subpasta dela (--root)."""
+    return Path(config["projects"][0]["root"])
+
+
+def _check_project(folder: Path, config: dict) -> None:
     if config["phase"] == "main" or len(config["projects"]) != 1:
         raise ManifestError("Este atalho atende demo/pilot de um projeto. Para a matriz principal, use o fluxo por manifesto.")
     project = config["projects"][0]
-    if project["id"] != folder.name or Path(project["root"]) != folder.resolve():
-        raise ManifestError("O id deve coincidir com a pasta e root deve apontar para o próprio projeto.")
+    root, base = Path(project["root"]), folder.resolve()
+    if (not in_place(folder) and project["id"] != folder.name) or (root != base and base not in root.parents):
+        raise ManifestError("O id deve coincidir com a pasta em projects/, e root deve ficar dentro da pasta do cadastro.")
+
+
+def read_project(folder: Path) -> dict:
+    path = safe_file(folder, "contextlab.json")
+    config = load_config(path)
+    _check_project(folder, config)
     return config
 
 
@@ -77,10 +101,7 @@ def save_project(folder: Path, config: dict, *, replace: bool = False) -> Path:
         temporary.write(serialized)
         temporary.flush()
         checked = load_config(temporary.name)
-        if (checked["phase"] == "main" or len(checked["projects"]) != 1
-                or checked["projects"][0]["id"] != folder.name
-                or Path(checked["projects"][0]["root"]) != folder.resolve()):
-            raise ManifestError("Configuração deve descrever este projeto em demo ou pilot.")
+        _check_project(folder, checked)
         if replace:
             # Keep the original untouched if validation fails.
             from .manifest import write_json
@@ -89,6 +110,33 @@ def save_project(folder: Path, config: dict, *, replace: bool = False) -> Path:
             with destination.open("x", encoding="utf-8") as stream:
                 stream.write(serialized)
     return destination
+
+
+_SECRET = re.compile(r"(^\.env|\.(pem|key|p12|pfx|crt|cer|jks|keystore|sqlite3?|db|log|pyc|pyo)$|^id_(rsa|dsa|ecdsa|ed25519)"
+                     r"|secret|credential|password|token)", re.IGNORECASE)
+_DATA_LIMIT = 5 * 1024 * 1024
+
+
+def package_data(code: Path, source: str) -> list[str]:
+    """Arquivos de dados dentro dos pacotes Python (fontes, templates, JSON...).
+
+    O código pode abri-los ao ser importado; sem eles, a avaliação quebra antes do teste.
+    Ficam só em evaluation_include: o agente não os vê. Segredos e arquivos grandes ficam de fora.
+    """
+    result = []
+    for path in sorted((code / source).rglob("*")):
+        relative = path.relative_to(code)
+        if (not path.is_file() or path.is_symlink() or path.suffix == ".py"
+                or any(part in _EXCLUDED or part.startswith(".") for part in relative.parts)
+                or _SECRET.search(path.name) or path.stat().st_size > _DATA_LIMIT):
+            continue
+        # Só dentro de pacotes: pastas como staticfiles/ ou media/ não são lidas na importação.
+        package = path.parent
+        while package != code and not (package / "__init__.py").is_file():
+            package = package.parent
+        if package != code:
+            result.append(relative.as_posix())
+    return result
 
 
 def unreadable_files(folder: Path, paths: list[str]) -> list[str]:
@@ -137,42 +185,85 @@ def discover_targets(folder: Path) -> list[dict]:
     return result
 
 
-def new_config(folder: Path, target: dict, references: list[str], *, mode: str,
+def new_config(folder: Path, targets: list[dict], references: dict[str, list[str]], *, mode: str,
                conditions: list[str], repetitions: int, model: str | None = None,
-               fixture_dir: str = "tutorial", image: str = "contextlab-evaluator:local") -> dict:
+               fixture_dir: str = "tutorial", image: str = "contextlab-evaluator:local",
+               project_id: str | None = None, root: str = ".") -> dict:
+    """Cadastro inicial. folder recebe contextlab.json e runs/; o código parte de folder/root."""
+    project_id = project_id or folder.name
+    code = (folder / root).resolve()
     if mode == "demo":
-        relative = f"{fixture_dir}/{folder.name}__{target['id']}.py"
-        safe_file(folder, relative)
+        for target in targets:
+            relative = f"{fixture_dir}/{project_id}__{target['id']}.py"
+            if not (folder / relative).is_file():
+                raise ManifestError(f"O modo demo usa um teste já escrito em {relative}, que não existe. "
+                                    "Para o Codex gerar os testes, use --mode pilot.")
+            safe_file(folder, relative)
         agents = [{"id": "fixture", "kind": "fixture", "fixture_dir": fixture_dir}]
     else:
         if not model or model == "SUBSTITUA_PELO_MODELO_CODEX":
             raise ManifestError("Informe o identificador do modelo do Codex com --model.")
         agents = [{"id": "codex", "kind": "codex", "model": model}]
-    for reference in references:
-        safe_file(folder, reference.split("::")[0])
-    source = "src" if (folder / "src").is_dir() else "."
+    all_references = sorted({r for target in targets for r in references[target["id"]]})
+    for reference in all_references:
+        safe_file(code, reference.split("::")[0])
+    source = "src" if (code / "src").is_dir() else "."
     # Enumerate actual production files. Do not offer tests or the tutorial to A.
-    production = sorted({t["path"] for t in discover_targets(folder)})
-    base = folder / source
-    for path in base.rglob("*.py"):
-        relative = path.relative_to(folder)
+    production = sorted({t["path"] for t in discover_targets(code)})
+    for path in (code / source).rglob("*.py"):
+        relative = path.relative_to(code)
         if not any(part in _EXCLUDED or part.startswith(".") for part in relative.parts):
             production.append(relative.as_posix())
     production = sorted(set(production))
     # A visão de A só oferece arquivos que o Python do ContextLab consegue ler.
     # Os ilegíveis (sintaxe de uma versão mais nova, por exemplo) continuam na
     # avaliação, que usa o código completo do projeto.
-    readable = [path for path in production if path not in unreadable_files(folder, production)]
+    readable = [path for path in production if path not in unreadable_files(code, production)]
     return {"schema_version": 1, "phase": mode, "seed": 42,
             "conditions": conditions, "repetitions": repetitions,
             "limits": {"context_chars": 30000, "tool_calls": 20,
                        "generation_seconds": 120, "evaluation_seconds": 20},
             "agents": agents,
             "evaluation": {"backend": "local" if mode == "demo" else "docker", "image": image},
-            "projects": [{"id": folder.name, "root": ".", "source_roots": [source],
+            "projects": [{"id": project_id, "root": root, "source_roots": [source],
                           "include": readable,
-                          "evaluation_include": sorted(set(production + [r.split("::")[0] for r in references])),
-                          "targets": [{**target, "reference_tests": references, "defects": []}]}]}
+                          "evaluation_include": sorted(set(production + package_data(code, source)
+                                                           + [r.split("::")[0] for r in all_references])),
+                          "targets": [{**target, "reference_tests": references[target["id"]], "defects": []}
+                                      for target in targets]}]}
+
+
+def unique_ids(targets: list[dict]) -> list[dict]:
+    """Funções de mesmo nome em arquivos diferentes ganham o caminho no id."""
+    counts: dict[str, int] = {}
+    for target in targets:
+        counts[target["id"]] = counts.get(target["id"], 0) + 1
+    result = []
+    for target in targets:
+        if counts[target["id"]] > 1:
+            prefix = re.sub(r"[^a-zA-Z0-9_-]", "_", target["path"].removesuffix(".py")).strip("_")
+            target = {**target, "id": f"{prefix}-{target['id']}"}
+        result.append(target)
+    return result
+
+
+def missing_files_hint(validation: Path, config: dict) -> list[str]:
+    """Arquivos do projeto que a validação tentou abrir em /project e não estavam na cópia avaliada."""
+    from .manifest import selected_files
+    project = config["projects"][0]
+    root = Path(project["root"])
+    copied = {f.relative_to(root).as_posix() for f in selected_files(project)}
+    found = []
+    for log in sorted(validation.rglob("*.log")):
+        if log.is_symlink():
+            continue
+        for match in re.finditer(r"/project/([^\s'\"`:,)]+)", log.read_text(errors="replace")):
+            relative = match.group(1).rstrip(".")
+            candidate = root / relative
+            if (relative not in copied and relative not in found and ".." not in Path(relative).parts
+                    and candidate.is_file() and not candidate.is_symlink()):
+                found.append(relative)
+    return found
 
 
 def runs_folder(folder: Path) -> Path:

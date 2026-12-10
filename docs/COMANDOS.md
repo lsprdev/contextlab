@@ -30,9 +30,8 @@ source .venv/bin/activate
 ```
 
 `contextlab` e `python -m contextlab` iniciam a mesma ferramenta. Os comandos
-por nome funcionam dentro da pasta do projeto (uma pasta chamada NOME com
-`contextlab.json`) e em suas subpastas, ou procuram `projects/NOME/` na pasta
-atual e nas pastas acima. Os caminhos nos comandos por
+por nome procuram, na pasta atual e nas de cima, um `contextlab.json` cujo
+projeto se chame NOME; sem ele, procuram `projects/NOME/`. Os caminhos nos comandos por
 manifesto são relativos ao diretório atual, salvo quando absolutos.
 
 ## Entender a sintaxe
@@ -115,23 +114,41 @@ futuros; não altera os locks ou resultados anteriores.
 contextlab create NOME
 ```
 
-Rode o comando dentro da pasta do projeto, com o nome dela, ou coloque uma
-cópia do código em `projects/NOME/`. No primeiro caso, os lotes ficam em
-`runs/` dentro do projeto; acrescente `runs/` ao `.gitignore`. Use nomes como
+Rode o comando dentro da pasta do projeto, ou coloque uma cópia do código em
+`projects/NOME/`. No primeiro caso, o cadastro e os lotes (`runs/`) ficam na
+pasta atual; acrescente `runs/` ao `.gitignore`. Se o código Python estiver
+numa subpasta, informe-a com `--root` (por exemplo, `--root backend`): os
+imports, os caminhos de `--target` e de `--reference` e o contexto do
+`setup --dockerfile` partem dela, e o cadastro continua na pasta atual.
+
+Sem `--target`, o cadastro abre uma lista com filtro: digite parte do caminho
+ou do nome, use ↑/↓, marque com Espaço (Tab marca todas as do filtro) e
+confirme com Enter. Cada função escolhida recebe seu teste de referência.
+`--target` pode ser repetido; nesse caso, `--reference` vale para todas.
+
+Use nomes como
 `cambio` ou `meu-projeto`, começando por letra minúscula e sem espaços; nomes de
 comandos são reservados. O cadastro encontra funções sem executá-las e pergunta
-qual selecionar, quais referências usar, modo, estratégias e repetições.
+quais selecionar, quais referências usar, modo, estratégias e repetições.
 Ele grava `contextlab.json` e recusa sobrescrever um cadastro existente.
 
 | Opção específica de `create` | Uso |
 |---|---|
-| `--target ARQUIVO:SIMBOLO` | Selecionar diretamente; exemplo: `src/cambio/conversao.py:converter_para_brl`. Métodos usam `Classe.metodo`. |
+| `--root PASTA` | Subpasta de onde partem os imports, por exemplo `backend`. Padrão: a pasta do cadastro. |
+| `--target ARQUIVO:SIMBOLO` | Selecionar diretamente, sem a lista; pode repetir. Exemplo: `src/cambio/conversao.py:converter_para_brl`. Métodos usam `Classe.metodo`. |
 | `--reference CAMINHO` | Teste reservado, relativo ao projeto. Pode repetir a opção para vários arquivos ou casos pytest, como `tests/test_calculo.py::test_zero`. |
 | `--fixture-dir PASTA` | Pasta das entregas demo, relativa ao projeto; padrão `tutorial`. |
 
 No modo demo, a entrega `PASTA/NOME__ID_DO_ALVO.py` já precisa existir. `create`
-cadastra um alvo; ele não cria a aplicação nem escreve testes. Para cadastrar
-mais alvos ou ajustar as listas de arquivos, edite o JSON e confira com `plan`
+cadastra os alvos escolhidos; ele não cria a aplicação nem escreve testes.
+Arquivos de dados dentro dos pacotes Python (fontes, templates, JSON) entram
+em `evaluation_include`, para que o código os encontre na avaliação; o agente
+não os vê. Segredos (`.env`, `*.pem`, `*.key`…) e arquivos acima de 5 MB ficam
+de fora. Se a validação falhar porque o código abriu um arquivo que não foi
+copiado, a mensagem do `run` aponta qual acrescentar.
+Funções de mesmo nome em arquivos diferentes recebem o caminho no ID (por
+exemplo, `radar_pdf_layout-clean_text`). Para cadastrar mais alvos depois ou
+ajustar as listas de arquivos, edite o JSON e confira com `plan`
 e `context`. O projeto `cambio` deste repositório já está cadastrado.
 
 ### configure: ajustar o cadastro
